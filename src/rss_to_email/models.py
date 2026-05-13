@@ -1,0 +1,20 @@
+"""Shared data models."""
+
+from datetime import UTC, datetime
+
+from pydantic import BaseModel, HttpUrl
+
+
+class FeedItem(BaseModel):
+    id: str
+    title: str
+    url: HttpUrl
+    summary: str = ""
+    published: datetime
+    feed_title: str
+    feed_url: HttpUrl
+    category: str = "general"
+
+    @property
+    def published_display(self) -> str:
+        return self.published.astimezone(UTC).strftime("%Y-%m-%d")

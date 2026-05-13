@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RSS Digest</title>
+  </head>
+  <body style="margin:0;padding:0;background:#f6f6ef;color:#000000;font-family:Verdana,Geneva,sans-serif;font-size:13px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f6ef;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="85%" cellspacing="0" cellpadding="0" style="max-width:760px;background:#f6f6ef;">
+            <tr>
+              <td style="background:#ff6600;padding:4px 8px;font-weight:bold;">RSS Digest</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 8px;">
+                {% for item in items %}
+                  <p style="margin:0 0 9px;">
+                    <span style="color:#828282;">{{ loop.index }}.</span>
+                    <a href="{{ item.url }}" style="color:#000000;text-decoration:none;">{{ item.title }}</a>
+                    <span style="color:#828282;">({{ item.feed_title }}, {{ item.published_display }})</span>
+                  </p>
+                {% endfor %}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
