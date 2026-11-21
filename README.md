@@ -20,6 +20,7 @@ This repo provides the orchestration, formatting, state, and defaults.
 - [State](#state)
 - [Local Development](#local-development)
 - [Guided setup and activation](#guided-setup-and-activation)
+- [Manual one-inbox smoke test](#manual-one-inbox-smoke-test)
 - [Delivery recovery](#delivery-recovery)
 
 ## Quick Start
@@ -360,6 +361,29 @@ For live activation, explicitly change `delivery_enabled: true`, review the conf
 A manual workflow run sends a real email when new items exist; only dispatch when ready.
 The first run selects up to `max_items` from the currently available feed entries, including older articles; later runs drain remaining unseen entries.
 Your fork needs permission for Actions to push state; branch protection may require adjusting your own repository policy.
+
+## Manual one-inbox smoke test
+
+The separate **One-inbox Resend smoke test** workflow has no schedule and does
+not read your production feed config or write digest state. It uses one fixed
+synthetic item served over loopback.
+
+1. In your private repository's Actions settings, set the variable
+   `RESEND_TEST_RECIPIENT` to your **own Resend account email**.
+   The workflow requires the exact same address as its `recipient` input and
+   uses the sandbox sender `onboarding@resend.dev`. Do not use a shared inbox or
+   put a personal address in a tracked workflow.
+2. A render-only run needs no secret. For a live send, add a separate Resend
+   test key under `RESEND_TEST_API_KEY` via the hidden GitHub CLI prompt or
+   Actions secrets UI. The smoke workflow never reads `RESEND_API_KEY`.
+3. Once the smoke workflow file is on the default branch, open it in Actions,
+   select **Run workflow**, and enter only your approved inbox. Leave **send**
+   unchecked for render-only verification, or explicitly check it for one
+   real email. The scheduled digest does not need to be enabled.
+
+A rerun of the same Actions run cannot send. The live step uses a run-specific
+Resend idempotency key; a new manual dispatch is a new send. If acceptance
+is unclear, check Resend activity and the inbox before starting a new run.
 
 ## Delivery recovery
 
