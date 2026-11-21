@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -16,9 +15,6 @@ def fake_resend(monkeypatch):
         "GITHUB_EVENT_NAME",
         "GITHUB_RUN_ATTEMPT",
         "GITHUB_RUN_ID",
-        "GITHUB_EVENT_PATH",
-        "GITHUB_ACTOR",
-        "GITHUB_REPOSITORY",
         "GITHUB_REPOSITORY_ID",
     ):
         monkeypatch.delenv(key, raising=False)
@@ -81,64 +77,12 @@ def test_rejects_unapproved_recipient_and_repeat_attempt(fake_resend, monkeypatc
     fake_resend.assert_not_called()
 
 
-def test_workflow_is_dispatch_or_exact_label_and_read_only():
+def test_workflow_is_manual_only_and_read_only():
     workflow = yaml.load(Path(".github/workflows/resend-smoke.yml").read_text(), Loader=yaml.BaseLoader)
-    assert set(workflow["on"]) == {"workflow_dispatch", "pull_request"}
-    assert workflow["on"]["pull_request"] == {"types": ["labeled"], "branches": ["main"]}
+    assert list(workflow["on"]) == ["workflow_dispatch"]
     assert workflow["permissions"] == {"contents": "read"}
     job = workflow["jobs"]["smoke"]
-    assert "github.run_attempt == '1'" in job["if"]
-    assert smoke.TEMP_LABEL in job["if"]
+    assert job["if"] == "github.run_attempt == '1'"
     assert [s["env"] for s in job["steps"] if "env" in s] == [
         {"RESEND_TEST_API_KEY": "${{ secrets.RESEND_TEST_API_KEY }}"}
     ]
-
-
-@pytest.mark.parametrize("variant", ["exact", "fork", "other-label", "other-actor", "other-pr", "other-head"])
-def test_labeled_pr_path_is_exact(fake_resend, monkeypatch, tmp_path, variant):
-    repo = {"full_name": smoke.TEMP_REPO}
-    event = {
-        "action": "labeled",
-        "number": 1,
-        "sender": {"login": "Olshansk"},
-        "label": {"name": smoke.TEMP_LABEL},
-        "pull_request": {
-            "head": {"ref": "feat/fork-setup", "repo": repo.copy()},
-            "base": {"ref": "main", "repo": repo.copy()},
-        },
-    }
-    if variant == "fork":
-        event["pull_request"]["head"]["repo"]["full_name"] = "someone/rss-to-email"
-    if variant == "other-label":
-        event["label"]["name"] = "another-label"
-    if variant == "other-actor":
-        event["sender"]["login"] = "someone"
-    if variant == "other-pr":
-        event["number"] = 2
-    if variant == "other-head":
-        event["pull_request"]["head"]["ref"] = "other"
-    event_file = tmp_path / "event.json"
-    event_file.write_text(json.dumps(event))
-    for name, value in {
-        "GITHUB_ACTIONS": "true",
-        "GITHUB_EVENT_NAME": "pull_request",
-        "GITHUB_RUN_ATTEMPT": "1",
-        "GITHUB_RUN_ID": "123",
-        "GITHUB_REPOSITORY_ID": "456",
-        "GITHUB_REPOSITORY": smoke.TEMP_REPO,
-        "GITHUB_ACTOR": "Olshansk",
-        "GITHUB_EVENT_PATH": str(event_file),
-        "RESEND_TEST_API_KEY": "test-only-fake-key",
-    }.items():
-        monkeypatch.setenv(name, value)
-    if variant == "exact":
-        smoke.run(send=True)
-        fake_resend.assert_called_once()
-        assert fake_resend.call_args.args[0]["to"] == ["owner@example.com"]
-        assert fake_resend.call_args.args[1] == {
-            "idempotency_key": f"rss-to-email-smoke/v1/456/pr-1/{smoke.TEMP_LABEL}"
-        }
-    else:
-        with pytest.raises(ValueError, match="first attempt"):
-            smoke.run(send=True)
-        fake_resend.assert_not_called()
