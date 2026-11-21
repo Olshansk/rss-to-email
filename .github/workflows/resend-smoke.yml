@@ -1,6 +1,10 @@
 name: One-inbox Resend smoke test
 
 on:
+  # Temporary one-off smoke trigger on this same-repository draft PR only.
+  pull_request:
+    types: [labeled]
+    branches: [main]
   workflow_dispatch:
     inputs:
       recipient:
@@ -21,11 +25,24 @@ concurrency:
 
 jobs:
   smoke:
-    if: github.run_attempt == '1'
+    if: >-
+      github.run_attempt == '1' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+      github.event.action == 'labeled' &&
+      github.repository == 'Olshansk/rss-to-email' &&
+      github.actor == 'Olshansk' &&
+      github.event.sender.login == 'Olshansk' &&
+      github.event.number == 1 &&
+      github.event.pull_request.head.repo.full_name == 'Olshansk/rss-to-email' &&
+      github.event.pull_request.base.repo.full_name == 'Olshansk/rss-to-email' &&
+      github.event.pull_request.head.ref == 'feat/fork-setup' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.label.name == 'resend-smoke-86ad30f871f0f388'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      SMOKE_RECIPIENT: ${{ inputs.recipient }}
+      SMOKE_RECIPIENT: ${{ github.event_name == 'pull_request' && vars.RESEND_TEST_RECIPIENT || inputs.recipient }}
       RESEND_TEST_RECIPIENT: ${{ vars.RESEND_TEST_RECIPIENT }}
     steps:
       - uses: actions/checkout@v6
@@ -37,7 +54,7 @@ jobs:
       - name: Render synthetic digest without provider credentials
         run: uv run --locked python -m rss_to_email.smoke
       - name: Send one synthetic digest
-        if: inputs.send
+        if: inputs.send || github.event_name == 'pull_request'
         env:
           RESEND_TEST_API_KEY: ${{ secrets.RESEND_TEST_API_KEY }}
         run: uv run --locked python -m rss_to_email.smoke --send

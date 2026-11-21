@@ -1,9 +1,11 @@
 """Render or send one fixed synthetic digest without touching production state."""
 
 import argparse
+import json
 import os
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 
 import resend
@@ -13,6 +15,8 @@ from rss_to_email.digest_builder import select_new_items
 from rss_to_email.feed_reader import fetch_feed
 from rss_to_email.html_renderer import render_digest
 
+TEMP_LABEL = "resend-smoke-86ad30f871f0f388"
+TEMP_REPO = "Olshansk/rss-to-email"
 ARTICLE = "Synthetic RSS-to-email smoke test item"
 FIXTURE = (
     '<rss version="2.0"><channel><title>RSS-to-email test</title>'
@@ -54,6 +58,31 @@ def render_fixture() -> str:
     return html
 
 
+def temporary_pr_event() -> bool:
+    """Independently verify the exact temporary PR event before using a test secret."""
+    if (
+        os.environ.get("GITHUB_EVENT_NAME") != "pull_request"
+        or os.environ.get("GITHUB_REPOSITORY", "").casefold() != TEMP_REPO.casefold()
+        or os.environ.get("GITHUB_ACTOR", "").casefold() != "olshansk"
+    ):
+        return False
+    try:
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+        pr = event["pull_request"]
+        return (
+            event["action"] == "labeled"
+            and event["sender"]["login"].casefold() == "olshansk"
+            and event["number"] == 1
+            and event["label"]["name"] == TEMP_LABEL
+            and pr["head"]["repo"]["full_name"].casefold() == TEMP_REPO.casefold()
+            and pr["base"]["repo"]["full_name"].casefold() == TEMP_REPO.casefold()
+            and pr["head"]["ref"] == "feat/fork-setup"
+            and pr["base"]["ref"] == "main"
+        )
+    except (KeyError, TypeError, AttributeError, ValueError, OSError):
+        return False
+
+
 def run(*, send: bool) -> None:
     """Fail closed on sender, recipient and event; never load feeds.yaml or state."""
     recipient = os.environ.get("SMOKE_RECIPIENT", "")
@@ -72,9 +101,10 @@ def run(*, send: bool) -> None:
 
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     repo_id = os.environ.get("GITHUB_REPOSITORY_ID", "")
+    labeled_pr = temporary_pr_event()
     if (
         os.environ.get("GITHUB_ACTIONS") != "true"
-        or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+        or (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" and not labeled_pr)
         or os.environ.get("GITHUB_RUN_ATTEMPT") != "1"
         or not run_id.isascii()
         or not run_id.isdecimal()
@@ -86,6 +116,9 @@ def run(*, send: bool) -> None:
     if not test_key:
         raise ValueError("Configure RESEND_TEST_API_KEY before sending")
 
+    # Reapplying the exact same label has the same provider key and fixture
+    # payload within Resend's retention window, even though GitHub assigns a new run ID.
+    send_key = f"{repo_id}/pr-1/{TEMP_LABEL}" if labeled_pr else f"{repo_id}/{run_id}"
     resend.api_key = test_key
     try:
         response = resend.Emails.send(
@@ -95,7 +128,7 @@ def run(*, send: bool) -> None:
                 "subject": "[Smoke test] RSS-to-email (1 synthetic item)",
                 "html": html,
             },
-            {"idempotency_key": f"rss-to-email-smoke/v1/{repo_id}/{run_id}"},
+            {"idempotency_key": f"rss-to-email-smoke/v1/{send_key}"},
         )
     except Exception:
         raise RuntimeError("Resend did not confirm acceptance; check Resend activity before a fresh dispatch") from None
