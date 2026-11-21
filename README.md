@@ -19,10 +19,12 @@ This repo provides the orchestration, formatting, state, and defaults.
 - [Customize the HTML](#customize-the-html)
 - [State](#state)
 - [Local Development](#local-development)
+- [Guided setup and activation](#guided-setup-and-activation)
+- [Delivery recovery](#delivery-recovery)
 
 ## Quick Start
 
-Fork the repo, add a Resend key, edit `feeds.yaml`, and run the GitHub Action.
+Fork the repo and follow [Guided setup and activation](#guided-setup-and-activation). Delivery starts disabled.
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/rss-to-email.git
@@ -123,9 +125,9 @@ Repo → Actions → Send RSS Digest → Run workflow
 
 The workflow:
 
-1. Installs dependencies with `uv`.
+1. Installs dependencies with `uv` and checks the synchronized schedule.
 2. Fetches your RSS feeds.
-3. Sends one digest email through Resend.
+3. Sends one digest email through Resend only when `delivery_enabled: true` and new items exist.
 4. Commits `state/feed-cache.json` so old items do not resend.
 
 The default schedule is in `.github/workflows/digest.yml`.
@@ -137,7 +139,7 @@ on:
 ```
 
 GitHub cron uses UTC.
-Change the cron when you want a different delivery time.
+Edit the schedule in `feeds.yaml` and run `make sync-schedule` when you want a different delivery time.
 
 ## Showcase Your RSS Feeds
 
@@ -284,8 +286,90 @@ Run lint and formatting checks:
 make lint
 ```
 
-Send a digest locally:
+Preview a digest locally without a key:
 
 ```bash
-RESEND_API_KEY=... make run
+make preview
 ```
+
+`make run` sends real email only with explicit config opt-in and a securely provided environment key.
+
+## Guided setup and activation
+
+Use the portable repo-local skill at [`.agents/skills/rss-to-email-setup/SKILL.md`](.agents/skills/rss-to-email-setup/SKILL.md).
+Ask your coding agent: “Use rss-to-email-setup to configure my fork.”
+No hosted RSS service, ads or shared backend is involved.
+
+Collect recipient, Resend sender and feed URLs interactively:
+
+```bash
+make onboard
+```
+
+Rerun to resume: blank answers retain existing settings, categories and templates.
+`feeds.example.yaml` is a clean starting point if `feeds.yaml` is absent.
+Email addresses and feeds in a public fork are public.
+The CLI never asks for an API key and never enables delivery.
+
+Preview locally without credentials or state writes (fetches your configured feeds):
+
+```bash
+make preview
+```
+
+Open `preview.html` in a browser. An empty digest writes no preview.
+
+To test the whole local pipeline without a real recipient or provider key:
+
+```bash
+uv run --locked pytest -q tests/test_cli_integration.py
+```
+
+This starts one loopback RSS feed and uses a fake Resend client. It checks preview
+rendering without a state write, one mock delivery, state persistence, and no
+second delivery on the same item. It does not contact Resend, change your GitHub
+workflow, or validate live inbox delivery.
+To change timing, edit `schedule.frequency` (`hourly`, `daily`, `weekly`) and `schedule.hour_utc` (0–23), then synchronize:
+
+```bash
+make sync-schedule
+```
+
+Daily defaults to 14:00 UTC; weekly is Monday; hourly is minute zero.
+GitHub uses the workflow cron, so commit both files together. The workflow rejects schedule drift.
+GitHub schedules can be delayed, run only on the default branch, and may require enabling Actions in a fork; inactive public repositories may have schedules disabled.
+
+Create a Resend sending key yourself after signing in at [API Keys](https://resend.com/api-keys); restrict it to your verified sending domain where possible.
+A key cannot be provisioned without your account access and permission.
+The shared `onboarding@resend.dev` sender is for testing **only to the email address associated with your Resend account**.
+To send elsewhere, verify a domain you own and use an address on that domain; a personal Gmail sender is not a substitute.
+See [Resend's test-domain restriction](https://resend.com/knowledge-base/403-error-resend-dev-domain).
+
+After authenticating GitHub CLI, confirm `gh repo view` identifies **your fork**.
+Run the following yourself in an interactive terminal and paste the key into its hidden prompt (replace OWNER/REPO):
+
+```bash
+gh secret set RESEND_API_KEY --repo OWNER/REPO
+```
+
+Do not pass a key using `--body`, shell assignments, chat, tracked files or command history.
+The repository Settings → Secrets and variables → Actions UI is an alternative.
+Check only secret names with `gh secret list --repo OWNER/REPO`; secret values are not readable.
+
+For live activation, explicitly change `delivery_enabled: true`, review the config and workflow diff, commit and push to your fork's default branch, and enable Actions.
+A manual workflow run sends a real email when new items exist; only dispatch when ready.
+The first run selects up to `max_items` from the currently available feed entries, including older articles; later runs drain remaining unseen entries.
+Your fork needs permission for Actions to push state; branch protection may require adjusting your own repository policy.
+
+## Delivery recovery
+
+Sends are serialized and running sends are not canceled by a newer run.
+State is saved only after Resend returns success and is committed on the actual default branch.
+An empty/disabled first run needs no state file.
+If state persistence fails after sending, download the failed run's `digest-state` artifact and restore `state/feed-cache.json` on the default branch before rerunning.
+Artifacts contain seen article IDs; access follows repository permissions and retention is seven days.
+
+Delivery is not exactly once: a provider timeout, runner termination, state write failure or failed push can leave an accepted email without persisted state.
+Check Resend activity before retrying an ambiguous failure; automatic send retries are intentionally absent.
+Resend [idempotency keys](https://resend.com/changelog/idempotency-keys) expire after 24 hours and require identical payloads; this project does not yet persist an immutable send outbox, so it does not claim retry-safe provider deduplication.
+Deleting state or changing item IDs can resend old articles. State currently grows with seen IDs.

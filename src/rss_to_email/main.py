@@ -15,7 +15,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 
-def run(config_path: Path) -> int:
+def run(config_path: Path, *, dry_run: Path | None = None) -> int:
     """Run one RSS-to-email digest cycle.
 
     How:
@@ -32,6 +32,9 @@ def run(config_path: Path) -> int:
         Process exit code.
     """
     config = load_config(config_path)
+    if not dry_run and not config.delivery_enabled:
+        logger.info("Delivery disabled. Use --dry-run preview.html or explicitly enable delivery in feeds.yaml.")
+        return 0
     seen_ids = load_seen_ids()
 
     all_items = []
@@ -45,8 +48,12 @@ def run(config_path: Path) -> int:
         return 0
 
     html = render_digest(digest_items, config.digest.template)
+    if dry_run:
+        dry_run.write_text(html)
+        logger.info("Preview written to %s; no email sent or state changed", dry_run)
+        return 0
     response = send_digest(config.email, html, len(digest_items))
-    logger.info("Sent digest with %s item(s): %s", len(digest_items), response)
+    logger.info("Sent digest with %s item(s); provider ID: %s", len(digest_items), response.get("id"))
 
     save_seen_ids(seen_ids | {item.id for item in digest_items})
     logger.info("Updated state with %s total seen item(s)", len(seen_ids | {item.id for item in digest_items}))
@@ -56,8 +63,9 @@ def run(config_path: Path) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Send an RSS digest email")
     parser.add_argument("--config", type=Path, default=Path("feeds.yaml"), help="Path to feeds.yaml")
+    parser.add_argument("--dry-run", type=Path, metavar="HTML", help="Write preview without sending or updating state")
     args = parser.parse_args()
-    raise SystemExit(run(args.config))
+    raise SystemExit(run(args.config, dry_run=args.dry_run))
 
 
 if __name__ == "__main__":

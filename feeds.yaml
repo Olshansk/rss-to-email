@@ -1,3 +1,6 @@
+# Explicitly opt in only after previewing and configuring your secret.
+delivery_enabled: false
+
 feeds:
   - url: https://news.ycombinator.com/rss
     category: tech
@@ -10,6 +13,7 @@ email:
 
 schedule:
   frequency: daily
+  hour_utc: 14
 
 digest:
   mode: digest
