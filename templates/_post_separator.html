@@ -1,0 +1,7 @@
+{% macro post_separator(color) -%}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" aria-hidden="true" data-post-separator>
+    <tr><td height="14" style="height:14px;font-size:1px;line-height:14px;">&nbsp;</td></tr>
+    <tr><td style="border-top:1px solid {{ color }};font-size:0;line-height:0;">&#8203;</td></tr>
+    <tr><td height="14" style="height:14px;font-size:1px;line-height:14px;">&nbsp;</td></tr>
+  </table>
+{%- endmacro %}
