@@ -19,7 +19,7 @@
             </h3>
             <p style="margin:0 0 8px;color:#57606a;font-size:14px;">{{ item.feed_title }} · {{ item.published_display }}</p>
             {% if item.summary %}
-              <p style="margin:0;color:#24292f;line-height:1.5;">{{ item.summary }}</p>
+              <div style="margin:0;color:#24292f;line-height:1.5;">{{ item.summary|feed_summary(item.summary_is_html) }}</div>
             {% endif %}
           </article>
         {% endfor %}

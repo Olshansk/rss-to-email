@@ -176,6 +176,10 @@ feeds:
 
 ## Customize the HTML
 
+Digest templates with excerpts render basic formatting from HTML feeds (links, lists, quotes, and code).
+The `feed_summary` filter sanitizes feed HTML and strips images, embeds, and publisher styles. Plain-text
+excerpts stay escaped. Use the filter, rather than marking a raw feed field safe, in custom templates.
+
 Templates live in `templates/` and use Jinja2.
 
 Available templates:
