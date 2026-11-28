@@ -267,10 +267,21 @@ Prefer inline styles over external CSS files.
 
 ## State
 
-State is stored in git at `state/feed-cache.json`.
+GitHub Actions commits seen post IDs to `state/feed-cache.json` on the
+repository's default branch. Each fork maintains its own copy of that history.
+Deduplication is **per repository, not per recipient**: changing the recipient
+does not reset the history, and anyone sharing the same repository shares
+its history. A new fork inherits any state already committed upstream; its
+copy evolves independently after that.
 
-There is no database.
-The state file contains seen item IDs, which makes the automation inspectable, portable, and fork-friendly.
+In `per_entry` mode, the app saves each accepted post ID before sending the
+next email. The workflow attempts to commit those checkpoints even if a
+later send fails. Future runs skip IDs that were persisted. If Resend
+accepted a send but its response or the saved checkpoint was lost, check
+Resend activity and recover the saved state before retrying to avoid duplicates.
+
+The owner-only Simon Willison trial uses separate state at
+`state/simon-trial.json`.
 
 ## Local Development
 
