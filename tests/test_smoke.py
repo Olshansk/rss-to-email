@@ -86,3 +86,23 @@ def test_workflow_is_manual_only_and_read_only():
     assert [s["env"] for s in job["steps"] if "env" in s] == [
         {"RESEND_TEST_API_KEY": "${{ secrets.RESEND_TEST_API_KEY }}"}
     ]
+
+
+def test_simon_source_uses_one_owner_digest(fake_resend, monkeypatch):
+    for name, value in {
+        "GITHUB_ACTIONS": "true",
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_RUN_ID": "123",
+        "GITHUB_REPOSITORY_ID": "456",
+        "RESEND_TEST_API_KEY": "test-only-fake-key",
+    }.items():
+        monkeypatch.setenv(name, value)
+    render = Mock(return_value=("<p>Real feed preview</p>", 5))
+    monkeypatch.setattr(smoke, "render_simon", render)
+    smoke.run(send=True, source="simon")
+    fake_resend.assert_called_once()
+    params, _ = fake_resend.call_args.args
+    assert params["to"] == ["owner@example.com"]
+    assert params["subject"] == "[Test digest] Simon Willison (5 items)"
+    assert params["html"] == "<p>Real feed preview</p>"

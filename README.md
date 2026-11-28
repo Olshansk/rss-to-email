@@ -370,7 +370,7 @@ Your fork needs permission for Actions to push state; branch protection may requ
 
 The separate **One-inbox Resend smoke test** workflow has no schedule and does
 not read your production feed config or write digest state. It uses one fixed
-synthetic item served over loopback.
+synthetic item served over loopback. Selecting `simon` instead fetches up to five items from Simon Willison’s official full Atom feed.
 
 1. In your private repository's Actions settings, set the variable
    `RESEND_TEST_RECIPIENT` to your **own Resend account email**.

@@ -1,4 +1,4 @@
-"""Render or send one fixed synthetic digest without touching production state."""
+"""Render or send one bounded test digest without touching production state."""
 
 import argparse
 import os
@@ -12,6 +12,8 @@ from rss_to_email.config import EmailConfig, FeedConfig
 from rss_to_email.digest_builder import select_new_items
 from rss_to_email.feed_reader import fetch_feed
 from rss_to_email.html_renderer import render_digest
+
+SIMON_FEED = "https://simonwillison.net/atom/everything/"
 
 ARTICLE = "Synthetic RSS-to-email smoke test item"
 FIXTURE = (
@@ -54,7 +56,16 @@ def render_fixture() -> str:
     return html
 
 
-def run(*, send: bool) -> None:
+def render_simon() -> tuple[str, int]:
+    """Fetch the official feed and render at most five posts for the owner test."""
+    feed = FeedConfig(url=SIMON_FEED, category="Simon Willison")
+    items = select_new_items(fetch_feed(feed), set(), 5)
+    if not items:
+        raise ValueError("Simon Willison's feed had no items; nothing to send")
+    return render_digest(items, "minimal"), len(items)
+
+
+def run(*, send: bool, source: str = "synthetic") -> None:
     """Fail closed on sender, recipient and event; never load feeds.yaml or state."""
     recipient = os.environ.get("SMOKE_RECIPIENT", "")
     approved = os.environ.get("RESEND_TEST_RECIPIENT", "")
@@ -65,8 +76,15 @@ def run(*, send: bool) -> None:
     except ValueError:
         raise ValueError("RESEND_TEST_RECIPIENT must be a plain email address") from None
 
-    html = render_fixture()
-    print("Rendered the one synthetic digest; production settings and state were not used.")
+    if source == "synthetic":
+        html = render_fixture()
+        subject = "[Smoke test] RSS-to-email (1 synthetic item)"
+    elif source == "simon":
+        html, count = render_simon()
+        subject = f"[Test digest] Simon Willison ({count} items)"
+    else:
+        raise ValueError("Select synthetic or simon")
+    print("Rendered one test digest; production settings and state were not used.")
     if not send:
         return
 
@@ -92,7 +110,7 @@ def run(*, send: bool) -> None:
             {
                 "from": email.from_email,
                 "to": [email.to],
-                "subject": "[Smoke test] RSS-to-email (1 synthetic item)",
+                "subject": subject,
                 "html": html,
             },
             {"idempotency_key": f"rss-to-email-smoke/v1/{repo_id}/{run_id}"},
@@ -107,7 +125,9 @@ def run(*, send: bool) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--send", action="store_true", help="Send one real email from the manual workflow")
-    run(send=parser.parse_args().send)
+    parser.add_argument("--source", choices=["synthetic", "simon"], default="synthetic")
+    args = parser.parse_args()
+    run(send=args.send, source=args.source)
 
 
 if __name__ == "__main__":
