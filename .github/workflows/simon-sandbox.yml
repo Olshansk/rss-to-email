@@ -1,0 +1,55 @@
+name: Simon Willison sandbox digest
+
+on:
+  schedule:
+    - cron: "0 14 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rss-simon-sandbox-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    if: vars.RSS_SIMON_TRIAL_START != '' && github.repository == 'Olshansk/rss-to-email'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v8.0.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Check repository config
+        run: uv run python -m rss_to_email.setup --check
+      - name: Send one digest of new Simon posts
+        env:
+          RSS_SIMON_TRIAL_START: ${{ vars.RSS_SIMON_TRIAL_START }}
+          RESEND_TEST_RECIPIENT: ${{ vars.RESEND_TEST_RECIPIENT }}
+          RESEND_TEST_API_KEY: ${{ secrets.RESEND_TEST_API_KEY }}
+        run: uv run python -m rss_to_email.simon_trial
+      - name: Save trial-only state
+        run: |
+          if [ -z "$(git status --porcelain -- state/simon-trial.json)" ]; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add state/simon-trial.json
+          git commit -m 'Update Simon Willison trial state'
+          git pull --rebase
+          git push
+      - name: Preserve trial state if persistence fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simon-trial-state-${{ github.run_id }}
+          path: state/simon-trial.json
+          if-no-files-found: ignore
+          retention-days: 7
