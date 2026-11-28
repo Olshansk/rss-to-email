@@ -21,6 +21,7 @@ This repo provides the orchestration, formatting, state, and defaults.
 - [Local Development](#local-development)
 - [Guided setup and activation](#guided-setup-and-activation)
 - [Manual one-inbox smoke test](#manual-one-inbox-smoke-test)
+- [One email per entry](#one-email-per-entry)
 - [Delivery recovery](#delivery-recovery)
 
 ## Quick Start
@@ -389,10 +390,22 @@ A rerun of the same Actions run cannot send. The live step uses a run-specific
 Resend idempotency key; a new manual dispatch is a new send. If acceptance
 is unclear, check Resend activity and the inbox before starting a new run.
 
+## One email per entry
+
+Keep `digest.mode: digest` (the default) to batch new posts. Set `digest.mode: per_entry` to send each
+unseen entry as a separate email, with the post title in the subject. `digest.max_items` caps emails per
+poll in this mode, and `--dry-run preview.html` shows the first would-be email without sending.
+The polling schedule is unchanged; a single run may send several emails, and a run with no unseen items sends none.
+On a first run without state, entries already in the feed count as unseen.
+
 ## Delivery recovery
 
 Sends are serialized and running sends are not canceled by a newer run.
 State is saved only after Resend returns success and is committed on the actual default branch.
+In per-entry mode, a run checkpoints after each accepted email, stops on the first error, and still attempts
+to commit earlier checkpoints. Once those checkpoints are on the default branch, a later run skips those
+entries and can try the remaining ones. If an attempt may have reached Resend but did not return a receipt,
+check provider activity before rerunning.
 An empty/disabled first run needs no state file.
 If state persistence fails after sending, download the failed run's `digest-state` artifact and restore `state/feed-cache.json` on the default branch before rerunning.
 Artifacts contain seen article IDs; access follows repository permissions and retention is seven days.
