@@ -25,6 +25,21 @@ def test_render_digest_templates(template_name: str) -> None:
 
     assert "Rendered Item" in html
     assert "https://example.com/item" in html
+    assert "data-post-separator" not in html
+    assert "data-post-separator" not in render_digest([], template_name)
+
+    items = [
+        item,
+        item.model_copy(update={"id": "2", "title": "Second Post"}),
+        item.model_copy(update={"id": "3", "title": "Third Post", "category": "travel"}),
+    ]
+    sections = render_digest(items, template_name).split("data-post-separator")
+    assert len(sections) == 3
+    for section, expected_title in zip(sections, ["Rendered Item", "Second Post", "Third Post"], strict=True):
+        assert expected_title in section
+    for section in sections[1:]:
+        assert section.count('height="14"') == 2
+        assert "border-top:1px solid" in section
 
 
 @pytest.mark.parametrize("template_name", ["minimal", "dark"])

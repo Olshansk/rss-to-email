@@ -1,3 +1,4 @@
+{% from "_post_separator.html" import post_separator %}
 <!doctype html>
 <html lang="en">
   <head>
@@ -16,7 +17,8 @@
             <tr>
               <td style="padding:12px 8px;">
                 {% for item in items %}
-                  <p style="margin:0 0 9px;">
+                  {% if not loop.first %}{{ post_separator("#d8d8cc") }}{% endif %}
+                  <p style="margin:0;">
                     <span style="color:#828282;">{{ loop.index }}.</span>
                     <a href="{{ item.url }}" style="color:#000000;text-decoration:none;">{{ item.title }}</a>
                     <span style="color:#828282;">({{ item.feed_title }}, {{ item.published_display }})</span>
