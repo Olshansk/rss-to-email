@@ -16,6 +16,7 @@ class Frequency(StrEnum):
 
 class DigestMode(StrEnum):
     DIGEST = "digest"
+    PER_ENTRY = "per_entry"
 
 
 class FeedConfig(BaseModel):

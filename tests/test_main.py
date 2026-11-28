@@ -104,3 +104,56 @@ def test_fixture_preview_and_failed_delivery_leave_state_untouched(tmp_path, mon
     with pytest.raises(RuntimeError, match="provider failure"):
         run(config)
     assert not (tmp_path / "state").exists()
+
+
+def test_per_entry_caps_sends_and_requires_acknowledgment(tmp_path, monkeypatch):
+    import pytest
+
+    config_path = tmp_path / "feeds.yaml"
+    config_path.write_text(
+        """
+delivery_enabled: true
+feeds:
+  - url: https://example.com/rss.xml
+email:
+  to: me@example.com
+  from: rss@example.com
+digest:
+  mode: per_entry
+  max_items: 1
+"""
+    )
+    items = [
+        FeedItem(
+            id=str(i),
+            title=f"Post {i}",
+            url=f"https://example.com/{i}",
+            published=datetime(2026, 5, i, tzinfo=UTC),
+            feed_title="Example",
+            feed_url="https://example.com/rss.xml",
+        )
+        for i in (1, 2)
+    ]
+    sent = []
+    checkpoints = []
+    response = {}
+
+    def send(email, html, count, *, item_title):
+        assert count == 1
+        sent.append(item_title)
+        return response
+
+    monkeypatch.setattr("rss_to_email.main.load_seen_ids", set)
+    monkeypatch.setattr("rss_to_email.main.fetch_feed", lambda feed: items)
+    monkeypatch.setattr("rss_to_email.main.send_digest", send)
+    monkeypatch.setattr("rss_to_email.main.save_seen_ids", lambda ids: checkpoints.append(set(ids)))
+
+    with pytest.raises(RuntimeError, match="no message ID"):
+        run(config_path)
+    assert sent == ["Post 2"]
+    assert checkpoints == []
+
+    response["id"] = "fixture-only"
+    assert run(config_path) == 0
+    assert sent == ["Post 2", "Post 2"]
+    assert checkpoints == [{"2"}]

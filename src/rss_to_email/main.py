@@ -4,11 +4,12 @@ import argparse
 import logging
 from pathlib import Path
 
-from rss_to_email.config import load_config
+from rss_to_email.config import AppConfig, DigestMode, load_config
 from rss_to_email.digest_builder import select_new_items
 from rss_to_email.email_sender import send_digest
 from rss_to_email.feed_reader import fetch_feed
 from rss_to_email.html_renderer import render_digest
+from rss_to_email.models import FeedItem
 from rss_to_email.seen_items_store import load_seen_ids, save_seen_ids
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -21,8 +22,8 @@ def run(config_path: Path, *, dry_run: Path | None = None) -> int:
     How:
     1. Load config and git-backed state.
     2. Fetch and normalize every configured feed.
-    3. Select unseen items for a single digest.
-    4. Render and send the digest email if there is new content.
+    3. Select unseen items for the configured delivery mode.
+    4. Render a preview or send emails if there is new content.
     5. Persist new seen IDs only after successful delivery.
 
     Args:
@@ -42,22 +43,48 @@ def run(config_path: Path, *, dry_run: Path | None = None) -> int:
         logger.info("Fetching %s", feed.url)
         all_items.extend(fetch_feed(feed))
 
+    per_entry = config.digest.mode == DigestMode.PER_ENTRY
+    if per_entry:
+        # A feed can repeat a GUID. Use the newest copy before applying the per-run cap.
+        by_id: dict[str, FeedItem] = {}
+        for item in sorted(all_items, key=lambda item: item.published, reverse=True):
+            by_id.setdefault(item.id, item)
+        all_items = list(by_id.values())
     digest_items = select_new_items(all_items, seen_ids, config.digest.max_items)
     if not digest_items:
         logger.info("No new items. Nothing to send.")
         return 0
 
-    html = render_digest(digest_items, config.digest.template)
     if dry_run:
-        dry_run.write_text(html)
+        # The preview flag takes one file, so show the first email in per-entry mode.
+        preview_items = digest_items[:1] if per_entry else digest_items
+        dry_run.write_text(render_digest(preview_items, config.digest.template))
         logger.info("Preview written to %s; no email sent or state changed", dry_run)
         return 0
+    if per_entry:
+        send_entries(config, digest_items, seen_ids)
+        return 0
+
+    html = render_digest(digest_items, config.digest.template)
     response = send_digest(config.email, html, len(digest_items))
     logger.info("Sent digest with %s item(s); provider ID: %s", len(digest_items), response.get("id"))
 
     save_seen_ids(seen_ids | {item.id for item in digest_items})
     logger.info("Updated state with %s total seen item(s)", len(seen_ids | {item.id for item in digest_items}))
     return 0
+
+
+def send_entries(config: AppConfig, items: list[FeedItem], seen_ids: set[str]) -> None:
+    """Send each entry separately and checkpoint acknowledged sends before continuing."""
+    for item in items:
+        html = render_digest([item], config.digest.template)
+        response = send_digest(config.email, html, 1, item_title=item.title)
+        provider_id = response.get("id")
+        if not provider_id:
+            raise RuntimeError("Resend returned no message ID; check provider activity before retrying")
+        logger.info("Resend accepted entry; provider ID: %s", provider_id)
+        seen_ids.add(item.id)
+        save_seen_ids(seen_ids)
 
 
 def main() -> None:

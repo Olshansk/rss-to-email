@@ -46,6 +46,8 @@ jobs:
         run: uv run rss-to-email
 
       - name: Commit state
+        # Preserve earlier accepted entries even if a later send failed.
+        if: success() || failure()
         run: |
           if [ ! -f state/feed-cache.json ]; then
             echo "No state file; nothing to persist"
