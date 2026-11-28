@@ -35,6 +35,8 @@ def save_seen_ids(seen_ids: set[str], path: Path = STATE_PATH) -> None:
         "last_updated": datetime.now(UTC).isoformat(),
         "seen_ids": sorted(seen_ids),
     }
-    with path.open("w") as f:
+    temporary = path.with_suffix(".tmp")
+    with temporary.open("w") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
+    temporary.replace(path)

@@ -1,0 +1,21 @@
+# Explicitly opt in only after previewing and configuring your secret.
+delivery_enabled: false
+
+feeds:
+  - url: https://news.ycombinator.com/rss
+    category: tech
+  - url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_paulgraham.xml
+    category: essays
+
+email:
+  to: you@example.com
+  from: rss@yourdomain.com
+
+schedule:
+  frequency: daily
+  hour_utc: 14
+
+digest:
+  mode: digest
+  max_items: 30
+  template: minimal

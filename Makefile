@@ -22,6 +22,7 @@ test: ## Run tests
 lint: ## Run ruff lint and format checks
 	uv run ruff check .
 	uv run ruff format --check .
+	uv run python -m rss_to_email.setup --check
 
 .PHONY: format
 format: ## Auto-fix lint issues and format code
@@ -30,3 +31,15 @@ format: ## Auto-fix lint issues and format code
 
 .PHONY: check
 check: lint test ## Run all local checks
+
+.PHONY: onboard
+onboard: setup ## Collect email and feeds locally, preserving existing settings
+	uv run python -m rss_to_email.setup
+
+.PHONY: sync-schedule
+sync-schedule: ## Copy feeds.yaml schedule into the GitHub workflow
+	uv run python -m rss_to_email.setup --sync-only
+
+.PHONY: preview
+preview: ## Fetch feeds and write preview.html without sending or changing state
+	uv run rss-to-email --dry-run preview.html

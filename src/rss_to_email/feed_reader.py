@@ -69,11 +69,15 @@ def normalize_entry(entry: Any, feed: FeedConfig, feed_title: str) -> FeedItem:
     title = clean_text(entry.get("title") or "Untitled")
     url = entry.get("link") or str(feed.url)
     published = parse_entry_date(entry)
+    summary = entry.get("summary") or entry.get("description") or ""
+    detail = entry.get("summary_detail") or entry.get("description_detail") or {}
+    summary_is_html = detail.get("type") in {"text/html", "application/xhtml+xml"}
     return FeedItem(
         id=stable_item_id(entry, feed_url=str(feed.url), title=title, url=url, published=published),
         title=title,
         url=url,
-        summary=clean_text(entry.get("summary") or entry.get("description") or ""),
+        summary=summary.strip() if summary_is_html else clean_text(summary),
+        summary_is_html=summary_is_html,
         published=published,
         feed_title=feed_title,
         feed_url=feed.url,

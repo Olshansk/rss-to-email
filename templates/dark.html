@@ -17,7 +17,7 @@
             <a href="{{ item.url }}" style="color:#93c5fd;text-decoration:none;">{{ item.title }}</a>
           </h2>
           {% if item.summary %}
-            <p style="margin:0;color:#d1d5db;line-height:1.55;">{{ item.summary }}</p>
+            <div style="margin:0;color:#d1d5db;line-height:1.55;">{{ item.summary|feed_summary(item.summary_is_html) }}</div>
           {% endif %}
         </article>
       {% endfor %}

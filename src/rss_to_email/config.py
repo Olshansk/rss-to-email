@@ -1,5 +1,6 @@
 """Configuration loading and validation."""
 
+import re
 from enum import StrEnum
 from pathlib import Path
 
@@ -27,9 +28,25 @@ class EmailConfig(BaseModel):
     from_email: str = Field(alias="from")
     subject: str = "RSS Digest"
 
+    @field_validator("to", "from_email")
+    @classmethod
+    def valid_address(cls, value: str) -> str:
+        if not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", value):
+            raise ValueError("use a plain email address")
+        return value
+
 
 class ScheduleConfig(BaseModel):
     frequency: Frequency = Frequency.DAILY
+    hour_utc: int = Field(default=14, ge=0, le=23)
+
+    @property
+    def cron(self) -> str:
+        return {
+            Frequency.HOURLY: "0 * * * *",
+            Frequency.DAILY: f"0 {self.hour_utc} * * *",
+            Frequency.WEEKLY: f"0 {self.hour_utc} * * 1",
+        }[self.frequency]
 
 
 class DigestConfig(BaseModel):
@@ -47,6 +64,7 @@ class DigestConfig(BaseModel):
 
 
 class AppConfig(BaseModel):
+    delivery_enabled: bool = False
     feeds: list[FeedConfig]
     email: EmailConfig
     schedule: ScheduleConfig = ScheduleConfig()

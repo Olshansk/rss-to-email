@@ -9,6 +9,7 @@ def test_run_does_not_send_when_no_new_items(tmp_path: Path, monkeypatch) -> Non
     config_path = tmp_path / "feeds.yaml"
     config_path.write_text(
         """
+delivery_enabled: true
 feeds:
   - url: https://example.com/rss.xml
 email:
@@ -40,6 +41,7 @@ def test_run_saves_state_after_successful_send(tmp_path: Path, monkeypatch) -> N
     config_path = tmp_path / "feeds.yaml"
     config_path.write_text(
         """
+delivery_enabled: true
 feeds:
   - url: https://example.com/rss.xml
 email:
@@ -67,3 +69,38 @@ digest:
 
     assert run(config_path) == 0
     assert saved_ids["ids"] == {"new"}
+
+
+def test_disabled_delivery_does_not_fetch(tmp_path, monkeypatch):
+    config = tmp_path / "feeds.yaml"
+    config.write_text(Path("feeds.example.yaml").read_text())
+    monkeypatch.setattr("rss_to_email.main.fetch_feed", lambda feed: (_ for _ in ()).throw(AssertionError()))
+    assert run(config) == 0
+
+
+def test_fixture_preview_and_failed_delivery_leave_state_untouched(tmp_path, monkeypatch):
+    import pytest
+
+    from rss_to_email.feed_reader import parse_feed_content
+
+    root = Path.cwd()
+    config = tmp_path / "feeds.yaml"
+    config.write_text((root / "feeds.example.yaml").read_text())
+    xml = (root / "tests/fixtures/sample.rss").read_text()
+    monkeypatch.setattr("rss_to_email.main.fetch_feed", lambda feed: parse_feed_content(xml, feed))
+    monkeypatch.chdir(tmp_path)
+    # Renderer resolves templates relative to the repository working directory.
+    (tmp_path / "templates").symlink_to(root / "templates", target_is_directory=True)
+    preview = tmp_path / "preview.html"
+    assert run(config, dry_run=preview) == 0
+    assert "<html" in preview.read_text()
+    assert not (tmp_path / "state").exists()
+    config.write_text(config.read_text().replace("delivery_enabled: false", "delivery_enabled: true"))
+
+    def fail_send(*args):
+        raise RuntimeError("provider failure")
+
+    monkeypatch.setattr("rss_to_email.main.send_digest", fail_send)
+    with pytest.raises(RuntimeError, match="provider failure"):
+        run(config)
+    assert not (tmp_path / "state").exists()
