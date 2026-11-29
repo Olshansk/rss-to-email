@@ -33,7 +33,21 @@ def test_render_digest_templates(template_name: str) -> None:
         item.model_copy(update={"id": "2", "title": "Second Post"}),
         item.model_copy(update={"id": "3", "title": "Third Post", "category": "travel"}),
     ]
-    sections = render_digest(items, template_name).split("data-post-separator")
+    multi = render_digest(items, template_name)
+    if template_name == "minimal":
+        assert 'bgcolor="#ffffff"' in multi
+        assert "data-post-separator" not in multi
+        assert 'height="16"' not in html
+        assert 'height="16"' not in render_digest([], template_name)
+        assert html.count('data-post-card bgcolor="#f3f5f7"') == 1
+        cards = multi.split('data-post-card bgcolor="#f3f5f7"')[1:]
+        assert len(cards) == 3
+        for card, expected_title in zip(cards, ["Rendered Item", "Second Post", "Third Post"], strict=True):
+            assert expected_title in card.split("</td>", 1)[0]
+        assert multi.count('height="16" bgcolor="#ffffff"') == 2
+        return
+
+    sections = multi.split("data-post-separator")
     assert len(sections) == 3
     for section, expected_title in zip(sections, ["Rendered Item", "Second Post", "Third Post"], strict=True):
         assert expected_title in section
