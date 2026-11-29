@@ -12,7 +12,7 @@ def test_send_digest_uses_resend(monkeypatch) -> None:
     response = send_digest(
         EmailConfig.model_validate({"to": "me@example.com", "from": "rss@example.com", "subject": "Digest"}),
         "<p>Hello</p>",
-        2,
+        "Example: 2 new posts",
     )
 
     assert response == {"id": "email_123"}
@@ -20,7 +20,7 @@ def test_send_digest_uses_resend(monkeypatch) -> None:
         {
             "from": "rss@example.com",
             "to": ["me@example.com"],
-            "subject": "Digest (2 new items)",
+            "subject": "Example: 2 new posts",
             "html": "<p>Hello</p>",
         }
     )

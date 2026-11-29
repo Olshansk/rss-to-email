@@ -118,12 +118,12 @@ class Emails:
             assert "Second synthetic article" not in first["html"]
             if per_entry:
                 first, second = payloads
-                assert first["subject"] == "RSS Digest: One synthetic article"
-                assert second["subject"] == "RSS Digest: Second synthetic article"
+                assert first["subject"] == "Fixture feed: One synthetic article"
+                assert second["subject"] == "Fixture feed: Second synthetic article"
                 assert "Second synthetic article" in second["html"]
                 assert "One synthetic article" not in second["html"]
             else:
-                assert first["subject"] == "RSS Digest (1 new item)"
+                assert first["subject"] == "Fixture feed: One synthetic article"
         finally:
             server.shutdown()
             worker.join(timeout=5)

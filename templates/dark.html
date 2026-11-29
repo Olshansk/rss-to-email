@@ -4,17 +4,17 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>RSS Digest</title>
+    <title>{{ heading }}</title>
   </head>
   <body style="margin:0;padding:28px;background:#111827;color:#e5e7eb;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
     <main style="max-width:720px;margin:0 auto;">
-      <h1 style="margin:0 0 6px;font-size:26px;color:#f9fafb;">RSS Digest</h1>
+      <h1 style="margin:0 0 6px;font-size:26px;color:#f9fafb;">{{ heading }}</h1>
       <p style="margin:0 0 26px;color:#9ca3af;">{{ items|length }} new item{% if items|length != 1 %}s{% endif %}</p>
 
       {% for item in items %}
         {% if not loop.first %}{{ post_separator("#4b5563") }}{% endif %}
         <article>
-          <p style="margin:0 0 8px;color:#9ca3af;font-size:13px;">{{ item.category }} · {{ item.feed_title }} · {{ item.published_display }}</p>
+          <p style="margin:0 0 8px;color:#d1d5db;font-size:14px;font-weight:600;">{{ item.category }} · {{ item.feed_title }} · {{ item.published_display }}</p>
           <h2 style="margin:0 0 8px;font-size:19px;">
             <a href="{{ item.url }}" style="color:#93c5fd;text-decoration:none;">{{ item.title }}</a>
           </h2>

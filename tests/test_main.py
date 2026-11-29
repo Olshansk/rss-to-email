@@ -63,7 +63,7 @@ digest:
 
     monkeypatch.setattr("rss_to_email.main.load_seen_ids", lambda: set())
     monkeypatch.setattr("rss_to_email.main.fetch_feed", lambda feed: [feed_item])
-    monkeypatch.setattr("rss_to_email.main.render_digest", lambda items, template: "<p>Digest</p>")
+    monkeypatch.setattr("rss_to_email.main.render_digest", lambda items, template, **kw: "<p>Digest</p>")
     monkeypatch.setattr("rss_to_email.main.send_digest", lambda email, html, item_count: {"id": "email_123"})
     monkeypatch.setattr("rss_to_email.main.save_seen_ids", lambda seen_ids: saved_ids.update({"ids": seen_ids}))
 
@@ -97,7 +97,7 @@ def test_fixture_preview_and_failed_delivery_leave_state_untouched(tmp_path, mon
     assert not (tmp_path / "state").exists()
     config.write_text(config.read_text().replace("delivery_enabled: false", "delivery_enabled: true"))
 
-    def fail_send(*args):
+    def fail_send(*args, **kwargs):
         raise RuntimeError("provider failure")
 
     monkeypatch.setattr("rss_to_email.main.send_digest", fail_send)
@@ -138,9 +138,8 @@ digest:
     checkpoints = []
     response = {}
 
-    def send(email, html, count, *, item_title):
-        assert count == 1
-        sent.append(item_title)
+    def send(email, html, subject):
+        sent.append(subject)
         return response
 
     monkeypatch.setattr("rss_to_email.main.load_seen_ids", set)
@@ -150,10 +149,10 @@ digest:
 
     with pytest.raises(RuntimeError, match="no message ID"):
         run(config_path)
-    assert sent == ["Post 2"]
+    assert sent == ["Example: Post 2"]
     assert checkpoints == []
 
     response["id"] = "fixture-only"
     assert run(config_path) == 0
-    assert sent == ["Post 2", "Post 2"]
+    assert sent == ["Example: Post 2", "Example: Post 2"]
     assert checkpoints == [{"2"}]

@@ -9,7 +9,7 @@ from pathlib import Path
 import resend
 
 from rss_to_email.config import EmailConfig, FeedConfig
-from rss_to_email.digest_builder import select_new_items
+from rss_to_email.digest_builder import email_heading, select_new_items
 from rss_to_email.feed_reader import fetch_feed
 from rss_to_email.html_renderer import render_digest
 from rss_to_email.seen_items_store import load_seen_ids, save_seen_ids
@@ -54,14 +54,15 @@ def run() -> None:
 
     ids = {item.id for item in items}
     fingerprint = sha256("\0".join(sorted(ids)).encode()).hexdigest()
+    subject = email_heading(items, source="Simon Willison")
     resend.api_key = key
     try:
         response = resend.Emails.send(
             {
                 "from": email.from_email,
                 "to": [email.to],
-                "subject": f"Simon Willison ({len(items)} new {'post' if len(items) == 1 else 'posts'})",
-                "html": render_digest(items, "minimal"),
+                "subject": subject,
+                "html": render_digest(items, "minimal", heading=subject),
             },
             {"idempotency_key": f"rss-simon-trial/v1/{fingerprint}"},
         )

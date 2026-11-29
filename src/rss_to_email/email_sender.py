@@ -8,7 +8,7 @@ import resend
 from rss_to_email.config import EmailConfig
 
 
-def send_digest(email: EmailConfig, html: str, item_count: int, *, item_title: str | None = None) -> Any:
+def send_digest(email: EmailConfig, html: str, subject: str) -> Any:
     """Send the digest email with Resend.
 
     How:
@@ -20,8 +20,7 @@ def send_digest(email: EmailConfig, html: str, item_count: int, *, item_title: s
     Args:
         email: Email configuration.
         html: Rendered HTML body.
-        item_count: Number of digest items.
-        item_title: Display title for a single-entry email, if supplied.
+        subject: Subject matching the rendered email heading.
 
     Returns:
         Resend SDK response.
@@ -32,9 +31,6 @@ def send_digest(email: EmailConfig, html: str, item_count: int, *, item_title: s
         raise RuntimeError(msg)
 
     resend.api_key = api_key
-    subject = f"{email.subject} ({item_count} new item{'s' if item_count != 1 else ''})"
-    if item_title is not None:
-        subject = f"{email.subject}: {' '.join(item_title.split())}"
     return resend.Emails.send(
         {
             "from": email.from_email,

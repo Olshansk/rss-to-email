@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 
 from rss_to_email.config import AppConfig, DigestMode, load_config
-from rss_to_email.digest_builder import select_new_items
+from rss_to_email.digest_builder import email_heading, select_new_items
 from rss_to_email.email_sender import send_digest
 from rss_to_email.feed_reader import fetch_feed
 from rss_to_email.html_renderer import render_digest
@@ -58,15 +58,17 @@ def run(config_path: Path, *, dry_run: Path | None = None) -> int:
     if dry_run:
         # The preview flag takes one file, so show the first email in per-entry mode.
         preview_items = digest_items[:1] if per_entry else digest_items
-        dry_run.write_text(render_digest(preview_items, config.digest.template))
+        subject = email_heading(preview_items, config.email.subject)
+        dry_run.write_text(render_digest(preview_items, config.digest.template, heading=subject))
         logger.info("Preview written to %s; no email sent or state changed", dry_run)
         return 0
     if per_entry:
         send_entries(config, digest_items, seen_ids)
         return 0
 
-    html = render_digest(digest_items, config.digest.template)
-    response = send_digest(config.email, html, len(digest_items))
+    subject = email_heading(digest_items, config.email.subject)
+    html = render_digest(digest_items, config.digest.template, heading=subject)
+    response = send_digest(config.email, html, subject)
     logger.info("Sent digest with %s item(s); provider ID: %s", len(digest_items), response.get("id"))
 
     save_seen_ids(seen_ids | {item.id for item in digest_items})
@@ -77,8 +79,9 @@ def run(config_path: Path, *, dry_run: Path | None = None) -> int:
 def send_entries(config: AppConfig, items: list[FeedItem], seen_ids: set[str]) -> None:
     """Send each entry separately and checkpoint acknowledged sends before continuing."""
     for item in items:
-        html = render_digest([item], config.digest.template)
-        response = send_digest(config.email, html, 1, item_title=item.title)
+        subject = email_heading([item], config.email.subject)
+        html = render_digest([item], config.digest.template, heading=subject)
+        response = send_digest(config.email, html, subject)
         provider_id = response.get("id")
         if not provider_id:
             raise RuntimeError("Resend returned no message ID; check provider activity before retrying")

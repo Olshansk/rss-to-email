@@ -3,12 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>RSS Digest</title>
+    <title>{{ heading }}</title>
   </head>
   <body style="margin:0;padding:24px;background:#ffffff;color:#24292f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
     <main style="max-width:720px;margin:0 auto;background:#ffffff;padding:24px;">
-      <h1 style="margin:0 0 8px;font-size:24px;">RSS Digest</h1>
-      <p style="margin:0 0 24px;color:#57606a;">{{ items|length }} new item{% if items|length != 1 %}s{% endif %}</p>
+      <h1 style="margin:0 0 8px;font-size:24px;">{{ heading }}</h1>
 
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="width:100%;background-color:#ffffff;">
         {% for category, category_items in items_by_category.items() %}
@@ -22,10 +21,10 @@
             {% endif %}
             <tr>
               <td data-post-card bgcolor="#f3f5f7" style="background-color:#f3f5f7;padding:20px;">
-                <h3 style="margin:0 0 6px;font-size:18px;">
+                <p style="margin:0 0 8px;color:#3c4650;font-size:14px;font-weight:600;">{{ item.feed_title }} · <time datetime="{{ item.published_display }}">{{ item.published_display }}</time></p>
+                <h3 style="margin:0 0 8px;font-size:18px;">
                   <a href="{{ item.url }}" style="color:#0969da;text-decoration:none;">{{ item.title }}</a>
                 </h3>
-                <p style="margin:0 0 8px;color:#57606a;font-size:14px;">{{ item.feed_title }} · {{ item.published_display }}</p>
                 {% if item.summary %}
                   <div style="margin:0;color:#24292f;line-height:1.5;overflow-wrap:anywhere;">{{ item.summary|feed_summary(item.summary_is_html) }}</div>
                 {% endif %}

@@ -7,7 +7,7 @@ import nh3
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
-from rss_to_email.digest_builder import group_items_by_category
+from rss_to_email.digest_builder import email_heading, group_items_by_category
 from rss_to_email.models import FeedItem
 
 TEMPLATE_DIR = Path("templates")
@@ -57,6 +57,7 @@ def render_digest(
     template_dir: Path = TEMPLATE_DIR,
     *,
     generated_at: datetime | None = None,
+    heading: str | None = None,
 ) -> str:
     """Render digest HTML.
 
@@ -65,6 +66,7 @@ def render_digest(
         template_name: Template name without extension.
         template_dir: Directory containing HTML templates.
         generated_at: Optional fixed rendering time for a deterministic fixture.
+        heading: Optional subject to display as the email heading.
 
     Returns:
         Rendered HTML.
@@ -84,6 +86,7 @@ def render_digest(
     return template.render(
         generated_at=generated_at or datetime.now(UTC),
         feeds=feed_titles,
+        heading=heading or email_heading(items),
         items=items,
         items_by_category=group_items_by_category(items),
     )

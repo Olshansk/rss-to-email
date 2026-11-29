@@ -86,6 +86,7 @@ digest:
 
 Use `email.to` for the inbox receiving the digest.
 Use `email.from` for the verified Resend sender.
+Single-feed emails use the feed name and either the article title or post count as their subject and heading. Use `email.subject` as the label for mixed-feed digests.
 
 ## Step 4: Add Your Secret to GitHub
 

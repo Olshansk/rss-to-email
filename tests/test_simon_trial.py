@@ -20,7 +20,8 @@ def sandbox_env(monkeypatch):
         monkeypatch.setenv(name, value)
 
 
-def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, monkeypatch):
+@pytest.mark.parametrize("multiple", [False, True])
+def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, monkeypatch, multiple):
     def item(item_id, date):
         return FeedItem(
             id=item_id,
@@ -33,7 +34,8 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
 
     def fetch(feed):
         assert str(feed.url) == SIMON_FEED
-        return [item("old", 12), item("seen", 13), item("new", 14), item("new", 14), item("also-new", 15)]
+        items = [item("old", 12), item("seen", 13), item("new", 14), item("new", 14)]
+        return [*items, item("also-new", 15)] if multiple else items
 
     sent = []
     saved = {"seen"}
@@ -61,12 +63,14 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
     assert len(sent) == 1
     assert sent[0]["from"] == "onboarding@resend.dev"
     assert sent[0]["to"] == ["me@example.com"]
-    assert sent[0]["subject"] == "Simon Willison (2 new posts)"
+    subject = "Simon Willison: 2 new posts" if multiple else "Simon Willison: new"
+    assert sent[0]["subject"] == subject
+    assert f"<title>{subject}</title>" in sent[0]["html"]
     assert "/old" not in sent[0]["html"]
     assert "/seen" not in sent[0]["html"]
-    assert sent[0]["html"].count('data-post-card bgcolor="#f3f5f7"') == 2
-    assert sent[0]["html"].count('height="16" bgcolor="#ffffff"') == 1
-    assert saved == {"seen", "new", "also-new"}
+    assert sent[0]["html"].count('data-post-card bgcolor="#f3f5f7"') == (2 if multiple else 1)
+    assert sent[0]["html"].count('height="16" bgcolor="#ffffff"') == (1 if multiple else 0)
+    assert saved == ({"seen", "new", "also-new"} if multiple else {"seen", "new"})
 
 
 @pytest.mark.parametrize(

@@ -23,7 +23,8 @@ def test_render_digest_templates(template_name: str) -> None:
 
     html = render_digest([item], template_name)
 
-    assert "Rendered Item" in html
+    assert "<title>Example: Rendered Item</title>" in html
+    assert "2026-05-12" in html
     assert "https://example.com/item" in html
     assert "data-post-separator" not in html
     assert "data-post-separator" not in render_digest([], template_name)

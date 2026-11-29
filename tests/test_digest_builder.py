@@ -1,6 +1,8 @@
 from datetime import UTC, datetime
 
-from rss_to_email.digest_builder import group_items_by_category, select_new_items
+from pydantic import HttpUrl
+
+from rss_to_email.digest_builder import email_heading, group_items_by_category, select_new_items
 from rss_to_email.models import FeedItem
 
 
@@ -39,3 +41,11 @@ def test_group_items_by_category() -> None:
 
     assert set(grouped) == {"tech", "essays"}
     assert grouped["tech"][0].id == "a"
+
+
+def test_email_heading_uses_source_and_sanitizes_header_whitespace() -> None:
+    post = item("a", "First\n post", datetime(2026, 5, 12, tzinfo=UTC))
+    assert email_heading([post]) == "Example: First post"
+
+    other = post.model_copy(update={"feed_url": HttpUrl("https://different.example/rss.xml")})
+    assert email_heading([post, other], "My reading") == "My reading: 2 new posts"
