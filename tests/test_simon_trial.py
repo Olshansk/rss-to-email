@@ -64,7 +64,8 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
     assert sent[0]["subject"] == "Simon Willison (2 new posts)"
     assert "/old" not in sent[0]["html"]
     assert "/seen" not in sent[0]["html"]
-    assert sent[0]["html"].count("data-post-separator") == 1
+    assert sent[0]["html"].count('data-post-card bgcolor="#f3f5f7"') == 2
+    assert sent[0]["html"].count('height="16" bgcolor="#ffffff"') == 1
     assert saved == {"seen", "new", "also-new"}
 
 
