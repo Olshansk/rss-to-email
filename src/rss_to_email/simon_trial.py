@@ -62,7 +62,7 @@ def run() -> None:
                 "from": email.from_email,
                 "to": [email.to],
                 "subject": subject,
-                "html": render_digest(items, "minimal", heading=subject),
+                "html": render_digest(items, "minimal", heading=subject, simon_images=True),
             },
             {"idempotency_key": f"rss-simon-trial/v1/{fingerprint}"},
         )

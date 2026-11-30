@@ -4,33 +4,53 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ heading }}</title>
+    <style>
+      .post-body img { display:block; max-width:100%; height:auto; margin:10px 0; }
+      .post-body img:not([src]) { display:none; }
+      .post-body figure, .post-body blockquote { margin:10px 0; }
+      .post-body blockquote { border-left:2px solid #9aabbc; padding-left:8px; }
+      .post-body ul, .post-body ol { padding-left:20px; }
+      .post-body pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+      @media screen and (max-width:480px) {
+        .email-edge { padding-left:4px !important; padding-right:4px !important; }
+        .post-card { padding:10px !important; }
+      }
+    </style>
   </head>
-  <body style="margin:0;padding:24px;background:#ffffff;color:#24292f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-    <main style="max-width:720px;margin:0 auto;background:#ffffff;padding:24px;">
-      <h1 style="margin:0 0 8px;font-size:24px;">{{ heading }}</h1>
+  <body style="margin:0;padding:0;background:#ffffff;color:#24292f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+    <main class="email-edge" style="max-width:720px;margin:0 auto;padding:8px;">
+      {% if items|length != 1 %}
+        <h1 style="margin:0 0 8px;font-size:22px;line-height:1.25;">{{ heading }}</h1>
+      {% endif %}
+
+      {% if items|length > 1 %}
+        <section aria-label="In this email" data-digest-legend style="margin:0 0 14px;padding:0 2px;">
+          <h2 style="margin:0 0 4px;font-size:14px;color:#3c4650;">In this email</h2>
+          <ol style="margin:0;padding-left:22px;font-size:14px;line-height:1.35;">
+            {% for category, item in ordered_posts %}
+              <li style="margin:0 0 3px;"><a href="#post-{{ loop.index }}" style="color:#0969da;">{{ item.title }}</a></li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endif %}
 
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="width:100%;background-color:#ffffff;">
-        {% for category, category_items in items_by_category.items() %}
+        {% for category, item in ordered_posts %}
           {% if not loop.first %}
             <tr><td aria-hidden="true" height="16" bgcolor="#ffffff" style="height:16px;font-size:1px;line-height:16px;">&nbsp;</td></tr>
           {% endif %}
-          <tr><td><h2 style="margin:0 0 12px;font-size:16px;text-transform:uppercase;color:#57606a;">{{ category }}</h2></td></tr>
-          {% for item in category_items %}
-            {% if not loop.first %}
-              <tr><td aria-hidden="true" height="16" bgcolor="#ffffff" style="height:16px;font-size:1px;line-height:16px;">&nbsp;</td></tr>
-            {% endif %}
-            <tr>
-              <td data-post-card bgcolor="#f3f5f7" style="background-color:#f3f5f7;padding:20px;">
-                <p style="margin:0 0 8px;color:#3c4650;font-size:14px;font-weight:600;">{{ item.feed_title }} · <time datetime="{{ item.published_display }}">{{ item.published_display }}</time></p>
-                <h3 style="margin:0 0 8px;font-size:18px;">
-                  <a href="{{ item.url }}" style="color:#0969da;text-decoration:none;">{{ item.title }}</a>
-                </h3>
-                {% if item.summary %}
-                  <div style="margin:0;color:#24292f;line-height:1.5;overflow-wrap:anywhere;">{{ item.summary|feed_summary(item.summary_is_html) }}</div>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
+          <tr>
+            <td data-post-card bgcolor="#f3f5f7" class="post-card" style="background-color:#f3f5f7;padding:12px;">
+              <p style="margin:0 0 5px;color:#3c4650;font-size:14px;font-weight:600;">{{ item.feed_title }} · <time datetime="{{ item.published_display }}">{{ item.published_display }}</time>{% if items_by_category|length > 1 %} · {{ category }}{% endif %}</p>
+              <a id="post-{{ loop.index }}" name="post-{{ loop.index }}"></a>
+              <h{{ 1 if items|length == 1 else 2 }} style="margin:0 0 6px;font-size:18px;line-height:1.25;">
+                <a href="{{ item.url }}" style="color:#0969da;text-decoration:none;">{{ item.title }}</a>
+              </h{{ 1 if items|length == 1 else 2 }}>
+              {% if item.summary %}
+                <div class="post-body" style="margin:0;color:#24292f;line-height:1.45;overflow-wrap:anywhere;">{{ item.summary|feed_summary(item.summary_is_html) }}</div>
+              {% endif %}
+            </td>
+          </tr>
         {% endfor %}
       </table>
     </main>

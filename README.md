@@ -429,14 +429,17 @@ Deleting state or changing item IDs can resend old articles. State currently gro
 
 ### Owner-only Simon Willison sandbox trial
 
-This repository can optionally send a daily digest from Simon Willison’s full
+This repository can optionally check hourly and send a digest from Simon Willison’s full
 Atom feed to the Resend account owner’s inbox. The separate sandbox workflow
 is scoped to the original repository and remains opted out unless the
 `RSS_SIMON_TRIAL_START` repository variable is set to an ISO 8601 instant with a
 time zone. It ignores posts at or before that instant, so an initial run does
 not replay older mail. It uses `RESEND_TEST_API_KEY`, `RESEND_TEST_RECIPIENT` and
 `onboarding@resend.dev`; it does not affect fork setup, the regular workflow,
-or its state and production credentials. It checks at 14:00 UTC and sends
-nothing when there are no new posts. Remove the trial variable or disable the
+or its state and production credentials. It checks at minute 17 of each hour (UTC) and sends
+nothing when there are no new posts. The compact email has a separate legend
+for multi-post batches. The trial preserves HTTPS images from Simon’s static
+host and Datasette screenshot paths; other remote images and embeds are stripped.
+Remote images still depend on the recipient’s email client. Remove the trial variable or disable the
 sandbox workflow to stop it. After an ambiguous send or state-push failure,
 check provider activity and recover the trial state before retrying.
