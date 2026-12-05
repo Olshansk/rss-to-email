@@ -61,7 +61,7 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
     run()
 
     assert len(sent) == 1
-    assert sent[0]["from"] == "onboarding@resend.dev"
+    assert sent[0]["from"] == "RSS-to-Email <onboarding@resend.dev>"
     assert sent[0]["to"] == ["me@example.com"]
     subject = "Simon Willison: 2 new posts" if multiple else "Simon Willison: new"
     assert sent[0]["subject"] == subject
@@ -69,7 +69,9 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
     assert "/old" not in sent[0]["html"]
     assert "/seen" not in sent[0]["html"]
     assert sent[0]["html"].count('data-post-card bgcolor="#f3f5f7"') == (2 if multiple else 1)
-    assert sent[0]["html"].count('height="16" bgcolor="#ffffff"') == (1 if multiple else 0)
+    assert sent[0]["html"].count('data-white-gap aria-hidden="true" height="20" bgcolor="#ffffff"') == (
+        2 if multiple else 0
+    )
     assert saved == ({"seen", "new", "also-new"} if multiple else {"seen", "new"})
 
 

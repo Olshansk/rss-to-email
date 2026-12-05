@@ -5,49 +5,57 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ heading }}</title>
     <style>
+      .post-body > :first-child { margin-top:0; }
+      .post-body > :last-child { margin-bottom:0; }
+      .post-body p, .post-body ul, .post-body ol { margin:0 0 14px; }
+      .post-body h1, .post-body h2, .post-body h3,
+      .post-body h4, .post-body h5, .post-body h6 { margin:16px 0 8px; line-height:1.3; }
+      .post-body a { color:#0969da; text-decoration:underline; text-underline-offset:2px; }
+      .post-body code { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:0.9em; }
       .post-body img { display:block; max-width:100%; height:auto; margin:10px 0; }
       .post-body img:not([src]) { display:none; }
       .post-body figure, .post-body blockquote { margin:10px 0; }
       .post-body blockquote { border-left:2px solid #9aabbc; padding-left:8px; }
       .post-body ul, .post-body ol { padding-left:20px; }
-      .post-body pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+      .post-body pre { margin:0 0 14px; padding:9px 11px; background-color:#e9edf1; white-space:pre-wrap; overflow-wrap:anywhere; }
       @media screen and (max-width:480px) {
-        .email-edge { padding-left:4px !important; padding-right:4px !important; }
-        .post-card { padding:10px !important; }
+        .email-edge { padding:12px 8px !important; }
+        .post-card { padding:14px 12px !important; }
       }
     </style>
   </head>
   <body style="margin:0;padding:0;background:#ffffff;color:#24292f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-    <main class="email-edge" style="max-width:720px;margin:0 auto;padding:8px;">
+    <main class="email-edge" style="display:block;max-width:720px;margin:0 auto;padding:16px 12px;">
       {% if items|length != 1 %}
         <h1 style="margin:0 0 8px;font-size:22px;line-height:1.25;">{{ heading }}</h1>
       {% endif %}
 
-      {% if items|length > 1 %}
-        <section aria-label="In this email" data-digest-legend style="margin:0 0 14px;padding:0 2px;">
-          <h2 style="margin:0 0 4px;font-size:14px;color:#3c4650;">In this email</h2>
-          <ol style="margin:0;padding-left:22px;font-size:14px;line-height:1.35;">
-            {% for category, item in ordered_posts %}
-              <li style="margin:0 0 3px;"><a href="#post-{{ loop.index }}" style="color:#0969da;">{{ item.title }}</a></li>
-            {% endfor %}
-          </ol>
-        </section>
-      {% endif %}
-
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="width:100%;background-color:#ffffff;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="width:100%;background-color:#ffffff;border-spacing:0;">
+        {% if items|length > 1 and presentation.show_legend %}
+          <tr>
+            <td aria-label="In this email" data-digest-legend style="padding:0 2px;">
+              <h2 style="margin:0 0 4px;font-size:14px;color:#3c4650;">In this email</h2>
+              <ol style="margin:0;padding-left:22px;font-size:14px;line-height:1.35;">
+                {% for category, item in ordered_posts %}
+                  <li style="margin:0 0 3px;"><a href="#post-{{ loop.index }}" style="color:#0969da;">{{ item.title }}</a></li>
+                {% endfor %}
+              </ol>
+            </td>
+          </tr>
+        {% endif %}
         {% for category, item in ordered_posts %}
-          {% if not loop.first %}
-            <tr><td aria-hidden="true" height="16" bgcolor="#ffffff" style="height:16px;font-size:1px;line-height:16px;">&nbsp;</td></tr>
+          {% if presentation.card_gap_px and (not loop.first or (items|length > 1 and presentation.show_legend)) %}
+            <tr><td data-white-gap aria-hidden="true" height="{{ presentation.card_gap_px }}" bgcolor="#ffffff" style="height:{{ presentation.card_gap_px }}px;font-size:0;line-height:{{ presentation.card_gap_px }}px;background-color:#ffffff;">&nbsp;</td></tr>
           {% endif %}
           <tr>
-            <td data-post-card bgcolor="#f3f5f7" class="post-card" style="background-color:#f3f5f7;padding:12px;">
-              <p style="margin:0 0 5px;color:#3c4650;font-size:14px;font-weight:600;">{{ item.feed_title }} · <time datetime="{{ item.published_display }}">{{ item.published_display }}</time>{% if items_by_category|length > 1 %} · {{ category }}{% endif %}</p>
+            <td data-post-card bgcolor="#f3f5f7" class="post-card" style="background-color:#f3f5f7;padding:16px;">
               <a id="post-{{ loop.index }}" name="post-{{ loop.index }}"></a>
-              <h{{ 1 if items|length == 1 else 2 }} style="margin:0 0 6px;font-size:18px;line-height:1.25;">
+              <h{{ 1 if items|length == 1 else 2 }} data-post-title style="margin:0 0 4px;font-size:21px;line-height:1.22;font-weight:700;">
                 <a href="{{ item.url }}" style="color:#0969da;text-decoration:none;">{{ item.title }}</a>
               </h{{ 1 if items|length == 1 else 2 }}>
+              <p data-post-meta style="margin:0 0 {{ 14 if item.summary else 0 }}px;color:#3c4650;font-size:14px;line-height:1.4;font-weight:600;"><time datetime="{{ item.published.isoformat() }}">{{ item.published_time_display if presentation.show_publish_time else item.published_display }}</time> · {{ item.feed_title }}{% if items_by_category|length > 1 %} · {{ category }}{% endif %}</p>
               {% if item.summary %}
-                <div class="post-body" style="margin:0;color:#24292f;line-height:1.45;overflow-wrap:anywhere;">{{ item.summary|feed_summary(item.summary_is_html) }}</div>
+                <div class="post-body" style="margin:0;color:#24292f;font-size:16px;line-height:1.5;overflow-wrap:anywhere;">{{ item.summary|feed_summary(item.summary_is_html) }}</div>
               {% endif %}
             </td>
           </tr>

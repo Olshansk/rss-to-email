@@ -59,7 +59,9 @@ def run(config_path: Path, *, dry_run: Path | None = None) -> int:
         # The preview flag takes one file, so show the first email in per-entry mode.
         preview_items = digest_items[:1] if per_entry else digest_items
         subject = email_heading(preview_items, config.email.subject)
-        dry_run.write_text(render_digest(preview_items, config.digest.template, heading=subject))
+        dry_run.write_text(
+            render_digest(preview_items, config.digest.template, heading=subject, digest_config=config.digest)
+        )
         logger.info("Preview written to %s; no email sent or state changed", dry_run)
         return 0
     if per_entry:
@@ -67,7 +69,7 @@ def run(config_path: Path, *, dry_run: Path | None = None) -> int:
         return 0
 
     subject = email_heading(digest_items, config.email.subject)
-    html = render_digest(digest_items, config.digest.template, heading=subject)
+    html = render_digest(digest_items, config.digest.template, heading=subject, digest_config=config.digest)
     response = send_digest(config.email, html, subject)
     logger.info("Sent digest with %s item(s); provider ID: %s", len(digest_items), response.get("id"))
 
@@ -80,7 +82,7 @@ def send_entries(config: AppConfig, items: list[FeedItem], seen_ids: set[str]) -
     """Send each entry separately and checkpoint acknowledged sends before continuing."""
     for item in items:
         subject = email_heading([item], config.email.subject)
-        html = render_digest([item], config.digest.template, heading=subject)
+        html = render_digest([item], config.digest.template, heading=subject, digest_config=config.digest)
         response = send_digest(config.email, html, subject)
         provider_id = response.get("id")
         if not provider_id:

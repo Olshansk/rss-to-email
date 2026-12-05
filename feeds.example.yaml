@@ -19,3 +19,6 @@ digest:
   mode: digest
   max_items: 30
   template: minimal
+  show_legend: true
+  show_publish_time: false
+  card_gap_px: 20

@@ -54,6 +54,9 @@ class DigestConfig(BaseModel):
     mode: DigestMode = DigestMode.DIGEST
     max_items: PositiveInt = 30
     template: str = "minimal"
+    show_legend: bool = True
+    show_publish_time: bool = False
+    card_gap_px: int = Field(default=20, ge=0, le=64)
 
     @field_validator("template")
     @classmethod
