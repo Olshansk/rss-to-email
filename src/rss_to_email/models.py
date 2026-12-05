@@ -19,3 +19,7 @@ class FeedItem(BaseModel):
     @property
     def published_display(self) -> str:
         return self.published.astimezone(UTC).strftime("%Y-%m-%d")
+
+    @property
+    def published_time_display(self) -> str:
+        return self.published.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")

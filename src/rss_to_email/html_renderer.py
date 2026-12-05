@@ -8,6 +8,7 @@ import nh3
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
+from rss_to_email.config import DigestConfig
 from rss_to_email.digest_builder import email_heading, group_items_by_category
 from rss_to_email.models import FeedItem
 
@@ -96,6 +97,7 @@ def render_digest(
     generated_at: datetime | None = None,
     heading: str | None = None,
     simon_images: bool = False,
+    digest_config: DigestConfig | None = None,
 ) -> str:
     """Render digest HTML.
 
@@ -106,6 +108,7 @@ def render_digest(
         generated_at: Optional fixed rendering time for a deterministic fixture.
         heading: Optional subject to display as the email heading.
         simon_images: Allow known image hosts for the opt-in Simon trial.
+        digest_config: Optional settings for presentation of the default template.
 
     Returns:
         Rendered HTML.
@@ -130,6 +133,7 @@ def render_digest(
         feeds=feed_titles,
         heading=heading or email_heading(items),
         items=items,
+        presentation=digest_config if digest_config is not None else DigestConfig(),
         items_by_category=categorized,
         ordered_posts=[(category, item) for category, posts in categorized.items() for item in posts],
     )

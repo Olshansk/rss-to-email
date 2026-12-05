@@ -59,7 +59,7 @@ def run() -> None:
     try:
         response = resend.Emails.send(
             {
-                "from": email.from_email,
+                "from": f"RSS-to-Email <{email.from_email}>",
                 "to": [email.to],
                 "subject": subject,
                 "html": render_digest(items, "minimal", heading=subject, simon_images=True),

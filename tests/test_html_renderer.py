@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from rss_to_email.config import FeedConfig
+from rss_to_email.config import DigestConfig, FeedConfig
 from rss_to_email.feed_reader import parse_feed_content
 from rss_to_email.html_renderer import render_digest
 from rss_to_email.models import FeedItem
@@ -38,14 +38,26 @@ def test_render_digest_templates(template_name: str) -> None:
     if template_name == "minimal":
         assert 'bgcolor="#ffffff"' in multi
         assert "data-post-separator" not in multi
-        assert 'height="16"' not in html
-        assert 'height="16"' not in render_digest([], template_name)
+        assert "data-white-gap" not in html
+        assert "data-white-gap" not in render_digest([], template_name)
         assert html.count('data-post-card bgcolor="#f3f5f7"') == 1
+        assert 'bgcolor="#ffffff"' in html
+        assert "margin:0 auto;padding:16px 12px;" in html
+        assert ".email-edge { padding:12px 8px !important; }" in html
+        assert 'data-post-title style="margin:0 0 4px;font-size:21px;' in html
+        assert html.index("data-post-title") < html.index("data-post-meta") < html.index('class="post-body"')
+        assert "</time> · Example" in html
+        assert "font-size:16px;line-height:1.5;" in html
+        without_summary = render_digest([item.model_copy(update={"summary": ""})], template_name)
+        assert 'data-post-meta style="margin:0 0 0px;' in without_summary
+        assert 'class="post-body"' not in without_summary
         cards = multi.split('data-post-card bgcolor="#f3f5f7"')[1:]
         assert len(cards) == 3
         for card, expected_title in zip(cards, ["Rendered Item", "Second Post", "Third Post"], strict=True):
             assert expected_title in card.split("</td>", 1)[0]
-        assert multi.count('height="16" bgcolor="#ffffff"') == 2
+            assert card.index("data-post-title") < card.index("data-post-meta") < card.index('class="post-body"')
+        assert multi.count('data-white-gap aria-hidden="true" height="20" bgcolor="#ffffff"') == 3
+        assert "border-top:" not in multi
         return
 
     sections = multi.split("data-post-separator")
@@ -100,7 +112,7 @@ def test_minimal_legend_matches_card_order_and_is_not_a_card() -> None:
 
     items = [item("First", "one"), item("Second", "two"), item("Third", "one")]
     html = render_digest(items, "minimal")
-    legend = html.split("data-digest-legend", 1)[1].split("</section>", 1)[0]
+    legend = html.split("data-digest-legend", 1)[1].split("</td>", 1)[0]
     assert "data-post-card" not in legend
     for number, title in enumerate(["First", "Third", "Second"], start=1):
         assert f'href="#post-{number}" style="color:#0969da;">{title}</a>' in legend
@@ -133,3 +145,25 @@ def test_simon_trial_preserves_only_known_safe_image_sources() -> None:
     for removed in ("onerror", "style=", "tracking", "evil.example", "http:", "unsafe.svg", "data:", "iframe"):
         assert removed not in html
     assert "<img" not in render_feed_summary(summary, True)
+
+
+def test_default_email_layout_is_customizable() -> None:
+    items = [
+        FeedItem(
+            id=str(i),
+            title=f"Item {i}",
+            url=f"https://example.com/{i}",
+            published=datetime(2026, 12, 2, 23, 59, tzinfo=UTC),
+            feed_title="Example",
+            feed_url="https://example.com/rss.xml",
+        )
+        for i in range(2)
+    ]
+    compact = DigestConfig(show_legend=False, show_publish_time=True, card_gap_px=8)
+    html = render_digest(items, "minimal", digest_config=compact)
+    assert "data-digest-legend" not in html
+    assert html.count('data-white-gap aria-hidden="true" height="8"') == 1
+    assert "2026-12-02 23:59 UTC" in html
+    assert "data-white-gap" not in render_digest(items, "minimal", digest_config=DigestConfig(card_gap_px=0))
+    with pytest.raises(ValueError, match="card_gap_px"):
+        DigestConfig(card_gap_px=65)
