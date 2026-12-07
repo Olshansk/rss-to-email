@@ -1,12 +1,14 @@
 # RSS-to-Email <!-- omit in toc -->
 
-Read your RSS and Atom feeds in your inbox as a digest or one email per post. GitHub Actions runs the schedule, Resend sends the email, and Git stores which posts you’ve seen.
+Get new posts from the RSS and Atom feeds you follow in your inbox. Choose a digest or one email per post.
 
-| Blogtrottr email | RSS-to-Email setup | Simon Willison feed preview |
-| --- | --- | --- |
-| ![A cropped Blogtrottr email from Simon Willison’s Weblog](docs/images/blogtrottr.png) | ![The make onboard prompts with example addresses and delivery disabled](docs/images/onboarding.png) | ![RSS-to-Email rendering a post from Simon Willison’s Weblog](docs/images/simon-preview.png) |
+GitHub Actions checks your feeds on a schedule, [Resend](https://resend.com/) delivers the email, and your repo tracks the posts it already sent.
 
-The inbox example is cropped to the message content. Both email examples show material from [Simon Willison’s Weblog](https://simonwillison.net/).
+| Blogtrottr free email with an ad | Same post in RSS-to-Email |
+| --- | --- |
+| ![Blogtrottr email with an ad above the Datasette Lite post](docs/images/blogtrottr.png) | ![RSS-to-Email preview of the same Datasette Lite post](docs/images/simon-preview.png) |
+
+Both screenshots show the same [post from Simon Willison’s feed](https://simonwillison.net/2026/Dec/4/datasette-lite/). The Blogtrottr crop shows the ad above the post.
 
 [Try it](#try-it) · [Send email](#send-email) · [Pricing](#pricing) · [Reference](#reference)
 
@@ -26,7 +28,14 @@ cd rss-to-email
 make preview
 ```
 
-Open `preview.html` in your browser. The preview fetches the sample feeds and writes HTML without an account, API key, email delivery, or a state update. Run `make onboard` to try your own feed URLs. Keep the example email addresses for previewing.
+Open `preview.html` in your browser. The preview renders the included feeds locally without an account or API key. Run `make onboard` to paste your own RSS or Atom URLs, keep the example email addresses, then run `make preview` again.
+
+<details>
+<summary>See the onboarding prompts</summary>
+
+![The make onboard prompts with example addresses and delivery disabled](docs/images/onboarding.png)
+
+</details>
 
 ## Send email
 
