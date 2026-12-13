@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "0 6 * * *"
       timezone: "America/Los_Angeles"
+    - cron: "0 16 * * *"
+      timezone: "America/Los_Angeles"
     - cron: "0 18 * * *"
       timezone: "America/Los_Angeles"
 
@@ -17,11 +19,22 @@ concurrency:
 jobs:
   digest:
     if: vars.RSS_SIMON_TRIAL_START != '' && github.repository == 'Olshansk/rss-to-email'
+    strategy:
+      fail-fast: false
+      # Each digest pushes its own state to main.
+      max-parallel: 1
+      matrix:
+        digest: ${{ fromJSON(github.event.schedule == '0 16 * * *' && '["openai","vitalik"]' || '["simon"]') }}
+    env:
+      RSS_DIGEST: ${{ matrix.digest }}
+      STATE_FILE: state/${{ matrix.digest }}-trial.json
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
@@ -40,20 +53,20 @@ jobs:
         run: uv run python -m rss_to_email.simon_trial
       - name: Save trial-only state
         run: |
-          if [ -z "$(git status --porcelain -- state/simon-trial.json)" ]; then
+          if [ -z "$(git status --porcelain -- "$STATE_FILE")" ]; then
             exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add state/simon-trial.json
-          git commit -m 'Update Simon Willison trial state'
+          git add "$STATE_FILE"
+          git commit -m "Update $RSS_DIGEST trial state"
           git pull --rebase
           git push
       - name: Preserve trial state if persistence fails
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: simon-trial-state-${{ github.run_id }}
-          path: state/simon-trial.json
+          name: ${{ matrix.digest }}-trial-state-${{ github.run_id }}
+          path: ${{ env.STATE_FILE }}
           if-no-files-found: ignore
           retention-days: 7

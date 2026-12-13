@@ -1,9 +1,26 @@
 from pathlib import Path
 
 from rss_to_email.config import FeedConfig
-from rss_to_email.feed_reader import parse_feed_content
+from rss_to_email.feed_reader import VITALIK_FEED, parse_feed_content
+from rss_to_email.html_renderer import render_digest
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def test_vitalik_article_links_use_the_publisher_site_and_keep_original_ids() -> None:
+    old = "https://vitalik.ca/general/2026/example.html?lang=en#proof"
+    other = "https://vitalik.ca.example.org/post"
+    xml = f"""<rss version="2.0"><channel><title>Vitalik</title>
+      <item><title>Article</title><link>{old}</link></item>
+      <item><title>External</title><link>{other}</link></item>
+    </channel></rss>"""
+    posts = parse_feed_content(xml, FeedConfig(url=VITALIK_FEED))
+    assert posts[0].id == old
+    assert str(posts[1].url) == other
+    html = render_digest(posts, "minimal")
+    assert 'href="https://vitalik.eth.limo/general/2026/example.html?lang=en#proof"' in html
+    assert old not in html
+    assert str(parse_feed_content(xml, FeedConfig(url="https://example.org/rss"))[0].url) == old
 
 
 def test_parse_rss_content_normalizes_item() -> None:

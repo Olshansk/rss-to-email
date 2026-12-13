@@ -1,15 +1,17 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from rss_to_email.models import FeedItem
 from rss_to_email.seen_items_store import load_seen_ids
-from rss_to_email.simon_trial import HACKER_NEWS_FEED, STATE_PATH, run
+from rss_to_email.simon_trial import DAILY_START, HACKER_NEWS_FEED, STATE_PATH, run
 from rss_to_email.smoke import SIMON_FEED
 
 
 @pytest.fixture
 def sandbox_env(monkeypatch):
+    monkeypatch.delenv("RSS_DIGEST", raising=False)
+    monkeypatch.delenv("RSS_INCLUDE_HACKER_NEWS", raising=False)
     for name, value in {
         "GITHUB_ACTIONS": "true",
         "GITHUB_EVENT_NAME": "schedule",
@@ -76,11 +78,51 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
     assert saved == ({"seen", "new", "also-new"} if multiple else {"seen", "new"})
 
 
-def test_empty_simon_feed_fails_instead_of_reporting_no_new_posts(sandbox_env, monkeypatch):
+@pytest.mark.parametrize("digest", ["simon", "openai", "vitalik"])
+def test_empty_feed_fails_instead_of_reporting_no_new_posts(sandbox_env, monkeypatch, digest):
+    monkeypatch.setenv("RSS_DIGEST", digest)
     monkeypatch.setattr("rss_to_email.simon_trial.load_seen_ids", lambda path: set())
     monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", lambda feed: [])
     with pytest.raises(ValueError, match="no entries"):
         run()
+
+
+def test_daily_digests_are_independent_and_skip_archives(sandbox_env, monkeypatch, tmp_path):
+    monkeypatch.setattr("rss_to_email.simon_trial.STATE_PATH", tmp_path / "simon-trial.json")
+    sent = []
+
+    def fetch(feed):
+        def item(name, days):
+            return FeedItem(
+                id=name,
+                title=f"{feed.category} {name}",
+                url=f"https://example.org/{name}",
+                published=DAILY_START + timedelta(days=days),
+                feed_title=feed.category,
+                feed_url=feed.url,
+            )
+
+        return [item("archive", -1), item("first", 0), item("latest", 1), item("latest", 1)]
+
+    def send(payload, options):
+        sent.append((payload, options["idempotency_key"]))
+        return {"id": "fixture-only"}
+
+    monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", fetch)
+    monkeypatch.setattr("rss_to_email.simon_trial.resend.Emails.send", send)
+    for digest, label in (("openai", "OpenAI"), ("vitalik", "Vitalik Buterin")):
+        monkeypatch.setenv("RSS_DIGEST", digest)
+        run()
+        run()
+        payload, key = sent[-1]
+        assert payload["subject"] == f"{label} digest: 2 new posts"
+        assert f"{label} latest" in payload["html"]
+        assert "archive" not in payload["html"]
+        assert key.startswith(f"rss-{digest}-trial/")
+        assert load_seen_ids(tmp_path / f"{digest}-trial.json") == {"first", "latest"}
+
+    assert len(sent) == 2
+    assert not (tmp_path / "simon-trial.json").exists()
 
 
 def test_evening_digest_includes_hacker_news_and_remembers_sent_posts(sandbox_env, monkeypatch, tmp_path):
