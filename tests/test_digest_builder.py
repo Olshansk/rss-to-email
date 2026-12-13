@@ -31,6 +31,13 @@ def test_select_new_items_filters_sorts_and_caps() -> None:
     assert [entry.id for entry in selected] == ["new"]
 
 
+def test_duplicates_do_not_crowd_out_other_posts() -> None:
+    first = item("a", "First version", datetime(2026, 5, 12, tzinfo=UTC))
+    latest = item("a", "Latest version", datetime(2026, 5, 13, tzinfo=UTC))
+    other = item("b", "Other post", datetime(2026, 5, 11, tzinfo=UTC))
+    assert select_new_items([first, latest, other], set(), max_items=2) == [latest, other]
+
+
 def test_group_items_by_category() -> None:
     items = [
         item("a", "A", datetime(2026, 5, 12, tzinfo=UTC), category="tech"),

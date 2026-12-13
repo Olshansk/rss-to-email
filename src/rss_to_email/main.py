@@ -44,12 +44,6 @@ def run(config_path: Path, *, dry_run: Path | None = None) -> int:
         all_items.extend(fetch_feed(feed))
 
     per_entry = config.digest.mode == DigestMode.PER_ENTRY
-    if per_entry:
-        # A feed can repeat a GUID. Use the newest copy before applying the per-run cap.
-        by_id: dict[str, FeedItem] = {}
-        for item in sorted(all_items, key=lambda item: item.published, reverse=True):
-            by_id.setdefault(item.id, item)
-        all_items = list(by_id.values())
     digest_items = select_new_items(all_items, seen_ids, config.digest.max_items)
     if not digest_items:
         logger.info("No new items. Nothing to send.")
@@ -71,7 +65,10 @@ def run(config_path: Path, *, dry_run: Path | None = None) -> int:
     subject = email_heading(digest_items, config.email.subject)
     html = render_digest(digest_items, config.digest.template, heading=subject, digest_config=config.digest)
     response = send_digest(config.email, html, subject)
-    logger.info("Sent digest with %s item(s); provider ID: %s", len(digest_items), response.get("id"))
+    provider_id = response.get("id")
+    if not provider_id:
+        raise RuntimeError("Resend returned no message ID; check provider activity before retrying")
+    logger.info("Sent digest with %s item(s); provider ID: %s", len(digest_items), provider_id)
 
     save_seen_ids(seen_ids | {item.id for item in digest_items})
     logger.info("Updated state with %s total seen item(s)", len(seen_ids | {item.id for item in digest_items}))

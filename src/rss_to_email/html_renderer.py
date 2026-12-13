@@ -61,10 +61,11 @@ def _simon_image_attribute(tag: str, attr: str, value: str) -> str | None:
     if url.scheme != "https" or url.query or url.fragment:
         return None
     publisher_asset = url.netloc == "static.simonwillison.net" and url.path.startswith("/static/")
+    docs_image = url.netloc == "docs.datasette.io" and url.path.startswith("/en/latest/_images/")
     datasette_screenshot = (
         url.netloc == "raw.githubusercontent.com" and url.path.startswith("/datasette/") and "/screenshots/" in url.path
     )
-    if (publisher_asset or datasette_screenshot) and url.path.lower().endswith(
+    if (publisher_asset or docs_image or datasette_screenshot) and url.path.lower().endswith(
         (".jpg", ".jpeg", ".png", ".gif", ".webp")
     ):
         return value

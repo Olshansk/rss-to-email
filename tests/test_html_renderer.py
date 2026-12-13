@@ -124,11 +124,15 @@ def test_simon_trial_preserves_only_known_safe_image_sources() -> None:
     from rss_to_email.html_renderer import render_feed_summary
 
     poster = "https://static.simonwillison.net/static/2026/poster.webp"
+    diagram = "https://docs.datasette.io/en/latest/_images/many-to-many-table.webp"
     chart = "https://raw.githubusercontent.com/datasette/datasette-charts-pie/main/screenshots/pie.png"
     summary = f"""
       <figure><img src="{poster}" alt="Poster" onerror="alert(1)" style="width:2000px">
       <figcaption>A caption</figcaption></figure>
       <img src="{chart}" alt="Chart">
+      <img src="{diagram}" alt="Table">
+      <img src="https://docs.datasette.io/tracking.png">
+      <img src="{diagram}?tracking=1">
       <img src="https://example.com/tracking.png">
       <img src="https://static.simonwillison.net/static/pixel.png?tracking=1">
       <img src="https://static.simonwillison.net@evil.example/static/image.png">
@@ -140,6 +144,7 @@ def test_simon_trial_preserves_only_known_safe_image_sources() -> None:
     html = render_feed_summary(summary, True, simon_images=True)
     assert f'src="{poster}"' in html
     assert f'src="{chart}"' in html
+    assert f'src="{diagram}"' in html
     assert 'alt="Poster"' in html
     assert "<figcaption>A caption</figcaption>" in html
     for removed in ("onerror", "style=", "tracking", "evil.example", "http:", "unsafe.svg", "data:", "iframe"):

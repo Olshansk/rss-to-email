@@ -2,7 +2,7 @@ name: Simon Willison sandbox digest
 
 on:
   schedule:
-    - cron: "0 12,18 * * *"
+    - cron: "0 6,18 * * *"
       timezone: "America/Los_Angeles"
 
 permissions:

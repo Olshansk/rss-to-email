@@ -9,7 +9,7 @@ from pathlib import Path
 import resend
 
 from rss_to_email.config import EmailConfig, FeedConfig
-from rss_to_email.digest_builder import email_heading, select_new_items
+from rss_to_email.digest_builder import select_new_items
 from rss_to_email.feed_reader import fetch_feed
 from rss_to_email.html_renderer import render_digest
 from rss_to_email.seen_items_store import load_seen_ids, save_seen_ids
@@ -21,7 +21,13 @@ logger = logging.getLogger(__name__)
 
 
 def run() -> None:
-    """Send at most one digest of entries published after the trial was enabled."""
+    """Send at most one digest of entries published after the trial was enabled.
+
+    How:
+    1. Verify the scheduled run and the single sandbox recipient.
+    2. Select unseen posts newer than the start time and skip empty batches.
+    3. Send one digest and save the IDs only after Resend acknowledges it.
+    """
     if (
         os.environ.get("GITHUB_ACTIONS") != "true"
         or os.environ.get("GITHUB_EVENT_NAME") != "schedule"
@@ -43,18 +49,17 @@ def run() -> None:
 
     seen_ids = load_seen_ids(STATE_PATH)
     feed = FeedConfig(url=SIMON_FEED, category="Simon Willison")
-    by_id = {}
-    for item in sorted(fetch_feed(feed), key=lambda item: item.published, reverse=True):
-        if item.published > start:  # No pre-trial posts, including the earlier five-item preview.
-            by_id.setdefault(item.id, item)
-    items = select_new_items(list(by_id.values()), seen_ids, MAX_ITEMS)
+    entries = fetch_feed(feed)
+    if not entries:
+        raise ValueError("Simon Willison's feed returned no entries. Check the feed before resuming.")
+    items = select_new_items([item for item in entries if item.published > start], seen_ids, MAX_ITEMS)
     if not items:
         logger.info("No new Simon Willison entries since the trial start. Nothing sent.")
         return
 
     ids = {item.id for item in items}
     fingerprint = sha256("\0".join(sorted(ids)).encode()).hexdigest()
-    subject = email_heading(items, source="Simon Willison")
+    subject = f"Simon Willison digest: {len(items)} new {'post' if len(items) == 1 else 'posts'}"
     resend.api_key = key
     try:
         response = resend.Emails.send(

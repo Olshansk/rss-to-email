@@ -63,7 +63,7 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
     assert len(sent) == 1
     assert sent[0]["from"] == "RSS-to-Email <onboarding@resend.dev>"
     assert sent[0]["to"] == ["me@example.com"]
-    subject = "Simon Willison: 2 new posts" if multiple else "Simon Willison: new"
+    subject = "Simon Willison digest: 2 new posts" if multiple else "Simon Willison digest: 1 new post"
     assert sent[0]["subject"] == subject
     assert f"<title>{subject}</title>" in sent[0]["html"]
     assert "/old" not in sent[0]["html"]
@@ -73,6 +73,13 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
         2 if multiple else 0
     )
     assert saved == ({"seen", "new", "also-new"} if multiple else {"seen", "new"})
+
+
+def test_empty_simon_feed_fails_instead_of_reporting_no_new_posts(sandbox_env, monkeypatch):
+    monkeypatch.setattr("rss_to_email.simon_trial.load_seen_ids", lambda path: set())
+    monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", lambda feed: [])
+    with pytest.raises(ValueError, match="no entries"):
+        run()
 
 
 @pytest.mark.parametrize(

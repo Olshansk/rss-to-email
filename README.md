@@ -52,7 +52,11 @@ The first run can send older posts still in the feeds. It sends up to `digest.ma
 
 The default schedule is daily at 14:00 UTC. Use `schedule.frequency` for `hourly`, `daily`, or `weekly` (Monday), and `schedule.hour_utc` for the daily or weekly hour. GitHub can delay scheduled runs.
 
-In [`feeds.yaml`](feeds.yaml), use `digest.mode: digest` for one message per batch or `digest.mode: per_entry` for one message per post. In per-entry mode, `max_items` caps emails per run and the preview shows the first email.
+In [`feeds.yaml`](feeds.yaml), use `digest.mode: digest` for one message per batch or `digest.mode: per_entry` for one message per post. This choice applies to all feeds in the file. In per-entry mode, `max_items` caps emails per run and the preview shows the first email.
+
+With one new post, a digest still goes out on schedule. With no new posts, neither mode sends an email. Poll often enough that posts stay in the feed between runs. A post that disappears before the next check can be missed, and edits to a previously sent ID won't trigger another email.
+
+The [Simon Willison workflow](.github/workflows/simon-sandbox.yml) runs only in the original repository. It batches new posts at 6 AM and 6 PM Pacific and keeps its own history in `state/simon-trial.json`. Forks can ignore that file. To follow the same posts in your copy, add [Simon's everything feed](https://simonwillison.net/atom/everything/) to `feeds.yaml`.
 
 Choose `minimal`, `hackernews`, or `dark` for `digest.template`. Add your own Jinja template to [`templates/`](templates/) and use its filename without `.html`. The default template keeps links, lists, quotes, and code from feed HTML. Use the `feed_summary` filter in custom templates to sanitize feed excerpts.
 
@@ -74,7 +78,7 @@ USD as of December 5, 2026.
 <details>
 <summary>Deduplication and delivery recovery</summary>
 
-Actions saves seen item IDs in `state/feed-cache.json` after successful sends. State belongs to the Git repository, so changing the recipient keeps the same history. A new copy of this release starts with empty state.
+Actions saves seen item IDs in `state/feed-cache.json` after Resend accepts each email. State belongs to the Git repository, so changing the recipient keeps the same history. A fork inherits any committed state. Keep a private copy if your settings or post URLs are sensitive.
 
 If sending succeeds but the state push fails, restore `state/feed-cache.json` from the run’s `digest-state` artifact before retrying. After an ambiguous provider error, check Resend activity before rerunning. A retry can send duplicates if the provider accepted the email and the workflow failed before saving state.
 

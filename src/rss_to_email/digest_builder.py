@@ -4,7 +4,11 @@ from rss_to_email.models import FeedItem
 
 
 def select_new_items(items: list[FeedItem], seen_ids: set[str], max_items: int) -> list[FeedItem]:
-    """Select unseen items for a digest.
+    """Select the newest unseen items, counting each ID once.
+
+    How:
+    1. Skip previously sent IDs and keep the newest copy of each repeated ID.
+    2. Sort the distinct posts before applying the batch limit.
 
     Args:
         items: Candidate feed items.
@@ -14,8 +18,13 @@ def select_new_items(items: list[FeedItem], seen_ids: set[str], max_items: int) 
     Returns:
         Newest unseen items, capped at max_items.
     """
-    unseen = [item for item in items if item.id not in seen_ids]
-    return sorted(unseen, key=lambda item: item.published, reverse=True)[:max_items]
+    unseen: dict[str, FeedItem] = {}
+    for item in items:
+        if item.id in seen_ids:
+            continue
+        if item.id not in unseen or item.published > unseen[item.id].published:
+            unseen[item.id] = item
+    return sorted(unseen.values(), key=lambda item: item.published, reverse=True)[:max_items]
 
 
 def group_items_by_category(items: list[FeedItem]) -> dict[str, list[FeedItem]]:

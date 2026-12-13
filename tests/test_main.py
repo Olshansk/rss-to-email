@@ -105,6 +105,11 @@ def test_fixture_preview_and_failed_delivery_leave_state_untouched(tmp_path, mon
         run(config)
     assert not (tmp_path / "state").exists()
 
+    monkeypatch.setattr("rss_to_email.main.send_digest", lambda *args: {})
+    with pytest.raises(RuntimeError, match="no message ID"):
+        run(config)
+    assert not (tmp_path / "state").exists()
+
 
 def test_per_entry_caps_sends_and_requires_acknowledgment(tmp_path, monkeypatch):
     import pytest
