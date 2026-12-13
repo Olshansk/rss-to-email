@@ -1,4 +1,4 @@
-"""Run the opt-in, single-recipient Simon Willison sandbox digest."""
+"""Run the opt-in, single-recipient personal RSS digest."""
 
 import logging
 import os
@@ -7,6 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import resend
+from requests.exceptions import RequestException
 
 from rss_to_email.config import EmailConfig, FeedConfig
 from rss_to_email.digest_builder import select_new_items
@@ -16,16 +17,17 @@ from rss_to_email.seen_items_store import load_seen_ids, save_seen_ids
 from rss_to_email.smoke import SIMON_FEED
 
 STATE_PATH = Path("state/simon-trial.json")
+HACKER_NEWS_FEED = "https://news.ycombinator.com/rss"
 MAX_ITEMS = 30
 logger = logging.getLogger(__name__)
 
 
 def run() -> None:
-    """Send at most one digest of entries published after the trial was enabled.
+    """Send at most one digest of unseen posts to the sandbox recipient.
 
     How:
     1. Verify the scheduled run and the single sandbox recipient.
-    2. Select unseen posts newer than the start time and skip empty batches.
+    2. Select unseen Simon posts newer than the start time and, in the evening, unseen Hacker News posts.
     3. Send one digest and save the IDs only after Resend acknowledges it.
     """
     if (
@@ -53,13 +55,27 @@ def run() -> None:
     if not entries:
         raise ValueError("Simon Willison's feed returned no entries. Check the feed before resuming.")
     items = select_new_items([item for item in entries if item.published > start], seen_ids, MAX_ITEMS)
+    source = "Simon Willison"
+    if os.environ.get("RSS_INCLUDE_HACKER_NEWS") == "true":
+        try:
+            entries = fetch_feed(FeedConfig(url=HACKER_NEWS_FEED, category="Hacker News"))
+        except (RequestException, ValueError):
+            if not items:
+                raise
+            logger.warning("⚠️ Hacker News is unavailable. Sending only Simon Willison posts.")
+        else:
+            selected_ids = seen_ids | {item.id for item in items}
+            hacker_news = select_new_items(entries, selected_ids, MAX_ITEMS)
+            if hacker_news:
+                source = "Simon Willison and Hacker News" if items else "Hacker News"
+                items.extend(hacker_news)
     if not items:
-        logger.info("No new Simon Willison entries since the trial start. Nothing sent.")
+        logger.info("No unseen posts. Nothing sent.")
         return
 
     ids = {item.id for item in items}
     fingerprint = sha256("\0".join(sorted(ids)).encode()).hexdigest()
-    subject = f"Simon Willison digest: {len(items)} new {'post' if len(items) == 1 else 'posts'}"
+    subject = f"{source} digest: {len(items)} new {'post' if len(items) == 1 else 'posts'}"
     resend.api_key = key
     try:
         response = resend.Emails.send(
@@ -76,7 +92,7 @@ def run() -> None:
     if not response.get("id"):
         raise RuntimeError("Resend returned no email ID; check provider activity before retrying")
     save_seen_ids(seen_ids | ids, STATE_PATH)
-    logger.info("Resend accepted one Simon Willison digest with %d posts", len(items))
+    logger.info("Resend accepted one %s digest with %d posts", source, len(items))
 
 
 if __name__ == "__main__":

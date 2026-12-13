@@ -1,8 +1,10 @@
-name: Simon Willison sandbox digest
+name: Personal RSS sandbox digest
 
 on:
   schedule:
-    - cron: "0 6,18 * * *"
+    - cron: "0 6 * * *"
+      timezone: "America/Los_Angeles"
+    - cron: "0 18 * * *"
       timezone: "America/Los_Angeles"
 
 permissions:
@@ -29,9 +31,10 @@ jobs:
       - run: uv sync --locked
       - name: Check repository config
         run: uv run python -m rss_to_email.setup --check
-      - name: Send one digest of new Simon posts
+      - name: Send one digest of unseen posts
         env:
           RSS_SIMON_TRIAL_START: ${{ vars.RSS_SIMON_TRIAL_START }}
+          RSS_INCLUDE_HACKER_NEWS: ${{ github.event.schedule == '0 18 * * *' }}
           RESEND_TEST_RECIPIENT: ${{ vars.RESEND_TEST_RECIPIENT }}
           RESEND_TEST_API_KEY: ${{ secrets.RESEND_TEST_API_KEY }}
         run: uv run python -m rss_to_email.simon_trial

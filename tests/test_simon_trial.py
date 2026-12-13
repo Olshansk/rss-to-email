@@ -3,7 +3,8 @@ from datetime import UTC, datetime
 import pytest
 
 from rss_to_email.models import FeedItem
-from rss_to_email.simon_trial import STATE_PATH, run
+from rss_to_email.seen_items_store import load_seen_ids
+from rss_to_email.simon_trial import HACKER_NEWS_FEED, STATE_PATH, run
 from rss_to_email.smoke import SIMON_FEED
 
 
@@ -80,6 +81,43 @@ def test_empty_simon_feed_fails_instead_of_reporting_no_new_posts(sandbox_env, m
     monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", lambda feed: [])
     with pytest.raises(ValueError, match="no entries"):
         run()
+
+
+def test_evening_digest_includes_hacker_news_and_remembers_sent_posts(sandbox_env, monkeypatch, tmp_path):
+    monkeypatch.setenv("RSS_INCLUDE_HACKER_NEWS", "true")
+    state = tmp_path / "seen.json"
+    monkeypatch.setattr("rss_to_email.simon_trial.STATE_PATH", state)
+
+    def fetch(feed):
+        published = datetime(2026, 5, 13, tzinfo=UTC)
+        return [
+            FeedItem(
+                id=str(feed.url),
+                title=f"New from {feed.category}",
+                url=feed.url,
+                published=published,
+                feed_title=feed.category,
+                feed_url=feed.url,
+                category=feed.category,
+            )
+        ]
+
+    sent = []
+
+    def send(payload, _options):
+        sent.append(payload)
+        return {"id": "fixture-only"}
+
+    monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", fetch)
+    monkeypatch.setattr("rss_to_email.simon_trial.resend.Emails.send", send)
+    run()
+    run()
+
+    assert len(sent) == 1
+    assert sent[0]["subject"] == "Simon Willison and Hacker News digest: 2 new posts"
+    assert "New from Simon Willison" in sent[0]["html"]
+    assert "New from Hacker News" in sent[0]["html"]
+    assert load_seen_ids(state) == {SIMON_FEED, HACKER_NEWS_FEED}
 
 
 @pytest.mark.parametrize(
