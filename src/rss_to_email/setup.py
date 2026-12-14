@@ -11,8 +11,13 @@ from rss_to_email.config import AppConfig, FeedConfig, load_config
 
 def sync_schedule(config: AppConfig, workflow: Path, *, check: bool = False) -> None:
     """Replace the single managed cron without reserializing GitHub's YAML."""
+    sync_cron(config.schedule.cron, workflow, check=check)
+
+
+def sync_cron(cron: str, workflow: Path, *, check: bool) -> None:
+    """Check or update one managed schedule while retaining its timezone."""
     original = workflow.read_text()
-    updated, count = re.subn(r'(?m)^(    - cron: )"[^"\n]+"$', rf'\g<1>"{config.schedule.cron}"', original)
+    updated, count = re.subn(r'(?m)^(    - cron: )"[^"\n]+"$', rf'\g<1>"{cron}"', original)
     if count != 1:
         raise ValueError("Expected exactly one managed cron in workflow")
     if check and updated != original:
@@ -58,11 +63,14 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=Path("feeds.yaml"))
     parser.add_argument("--example", type=Path, default=Path("feeds.example.yaml"))
     parser.add_argument("--workflow", type=Path, default=Path(".github/workflows/digest.yml"))
+    parser.add_argument("--usage-workflow", type=Path, default=Path(".github/workflows/resend-usage.yml"))
     parser.add_argument("--sync-only", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     config = load_config(args.config) if args.sync_only or args.check else configure(args.config, args.example)
     sync_schedule(config, args.workflow, check=args.check)
+    sync_cron(config.usage_report.cron, args.usage_workflow, check=args.check)
+    print(f"Usage report: {config.usage_report.cron} (Pacific).")
     print(f"Schedule: {config.schedule.cron} (UTC). Delivery enabled: {config.delivery_enabled}.")
     print("Review the diff and README activation steps. No credentials changed; no email sent.")
 

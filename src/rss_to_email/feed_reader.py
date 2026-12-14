@@ -12,7 +12,6 @@ from rss_to_email.config import FeedConfig
 from rss_to_email.models import FeedItem
 
 DEFAULT_HEADERS = {"User-Agent": "rss-to-email/0.1 (+https://github.com/Olshansk/rss-to-email)"}
-VITALIK_FEED = "https://vitalik.eth.limo/feed.xml"
 
 
 def fetch_feed(feed: FeedConfig) -> list[FeedItem]:
@@ -69,9 +68,6 @@ def normalize_entry(entry: Any, feed: FeedConfig, feed_title: str) -> FeedItem:
     """
     title = clean_text(entry.get("title") or "Untitled")
     url = entry.get("link") or str(feed.url)
-    # The official feed still advertises its old host. Preserve the original GUID for deduplication.
-    if str(feed.url) == VITALIK_FEED and url.startswith(("https://vitalik.ca/", "http://vitalik.ca/")):
-        url = "https://vitalik.eth.limo/" + url.split("/", 3)[3]
     published = parse_entry_date(entry)
     summary = entry.get("summary") or entry.get("description") or ""
     detail = entry.get("summary_detail") or entry.get("description_detail") or {}

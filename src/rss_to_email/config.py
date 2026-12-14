@@ -3,6 +3,7 @@
 import re
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field, HttpUrl, PositiveInt, field_validator
@@ -50,6 +51,17 @@ class ScheduleConfig(BaseModel):
         }[self.frequency]
 
 
+class UsageSchedule(BaseModel, extra="forbid"):
+    frequency: Literal["weekly", "daily", "monthly"] = "weekly"
+    weekday: int = Field(default=1, ge=0, le=6)
+    hour_pacific: int = Field(default=9, ge=0, le=23)
+
+    @property
+    def cron(self) -> str:
+        days = {"daily": "* * *", "weekly": f"* * {self.weekday}", "monthly": "1 * *"}
+        return f"0 {self.hour_pacific} {days[self.frequency]}"
+
+
 class DigestConfig(BaseModel):
     mode: DigestMode = DigestMode.DIGEST
     max_items: PositiveInt = 30
@@ -72,6 +84,7 @@ class AppConfig(BaseModel):
     feeds: list[FeedConfig]
     email: EmailConfig
     schedule: ScheduleConfig = ScheduleConfig()
+    usage_report: UsageSchedule = UsageSchedule()
     digest: DigestConfig = DigestConfig()
 
     @field_validator("feeds")

@@ -15,6 +15,12 @@ schedule:
   frequency: daily
   hour_utc: 14
 
+# Forks opt in with the RESEND_USAGE_REPORT Actions variable.
+usage_report:
+  frequency: weekly
+  weekday: 1  # Sunday = 0
+  hour_pacific: 9
+
 digest:
   mode: digest
   max_items: 30

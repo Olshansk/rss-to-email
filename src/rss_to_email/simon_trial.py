@@ -11,7 +11,7 @@ from requests.exceptions import RequestException
 
 from rss_to_email.config import EmailConfig, FeedConfig
 from rss_to_email.digest_builder import select_new_items
-from rss_to_email.feed_reader import VITALIK_FEED, fetch_feed
+from rss_to_email.feed_reader import fetch_feed
 from rss_to_email.html_renderer import render_digest
 from rss_to_email.models import FeedItem
 from rss_to_email.seen_items_store import load_seen_ids, save_seen_ids
@@ -20,6 +20,7 @@ from rss_to_email.smoke import SIMON_FEED
 STATE_PATH = Path("state/simon-trial.json")
 HACKER_NEWS_FEED = "https://news.ycombinator.com/rss"
 OPENAI_FEED = "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_openai_main.xml"
+VITALIK_FEED = "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_vitalik.xml"
 DAILY_FEEDS = {
     "openai": FeedConfig(url=OPENAI_FEED, category="OpenAI"),
     "vitalik": FeedConfig(url=VITALIK_FEED, category="Vitalik Buterin"),

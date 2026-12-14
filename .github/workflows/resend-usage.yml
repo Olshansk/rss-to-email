@@ -1,0 +1,47 @@
+name: Resend usage report
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/resend-usage.yml
+      - src/rss_to_email/usage_report.py
+  schedule:
+    - cron: "0 9 * * 1"
+      timezone: "America/Los_Angeles"
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    if: >-
+      github.run_attempt == '1' &&
+      (github.repository == 'Olshansk/rss-to-email' &&
+       vars.RSS_SIMON_TRIAL_START != '' && vars.RESEND_USAGE_REPORT != 'false' ||
+       github.repository != 'Olshansk/rss-to-email' && vars.RESEND_USAGE_REPORT == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v8.0.0
+      - run: uv sync --locked
+      - run: uv run python -m rss_to_email.setup --check
+      - name: Verify usage access without sending
+        if: github.event_name == 'push'
+        env:
+          RESEND_USAGE_API_KEY: ${{ secrets.RESEND_USAGE_API_KEY || (github.repository == 'Olshansk/rss-to-email' && secrets.RESEND_TEST_API_KEY) || secrets.RESEND_API_KEY }}
+        run: uv run python -m rss_to_email.usage_report --check-access
+      - name: Send account usage to the digest recipient
+        if: github.event_name == 'schedule'
+        env:
+          RESEND_TEST_RECIPIENT: ${{ vars.RESEND_TEST_RECIPIENT }}
+          RESEND_TEST_API_KEY: ${{ secrets.RESEND_TEST_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_USAGE_API_KEY: ${{ secrets.RESEND_USAGE_API_KEY }}
+        run: uv run python -m rss_to_email.usage_report

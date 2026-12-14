@@ -43,3 +43,7 @@ sync-schedule: ## Copy feeds.yaml schedule into the GitHub workflow
 .PHONY: preview
 preview: ## Fetch feeds and write preview.html without sending or changing state
 	uv run rss-to-email --dry-run preview.html
+
+.PHONY: preview-usage
+preview-usage: ## Render the Resend report with offline sample numbers
+	uv run python -m rss_to_email.usage_report --preview usage-preview.html

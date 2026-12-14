@@ -10,7 +10,7 @@ GitHub Actions checks your feeds on a schedule, [Resend](https://resend.com/) de
 
 Both screenshots show the same [post from Simon Willison’s feed](https://simonwillison.net/2026/Dec/4/datasette-lite/). The Blogtrottr crop shows the ad above the post.
 
-[Try it](#try-it) · [Send email](#send-email) · [Pricing](#pricing) · [Reference](#reference)
+[Try it](#try-it) · [Send email](#send-email) · [Resend usage report](#resend-usage-report) · [Pricing](#pricing) · [Reference](#reference)
 
 ## Try it
 
@@ -62,12 +62,45 @@ The [personal digest workflow](.github/workflows/simon-sandbox.yml) runs only in
 | --- | --- |
 | 6 AM | [Simon Willison](https://simonwillison.net/atom/everything/) |
 | 4 PM | [OpenAI News and Developer Blog](https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_openai_main.xml) |
-| 4 PM | [Vitalik Buterin](https://vitalik.eth.limo/feed.xml) in a separate email |
+| 4 PM | [Vitalik Buterin](https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_vitalik.xml) in a separate email |
 | 6 PM | Simon Willison and [Hacker News](https://news.ycombinator.com/rss) together |
 
 Choose `minimal`, `hackernews`, or `dark` for `digest.template`. Add your own Jinja template to [`templates/`](templates/) and use its filename without `.html`. The default template keeps links, lists, quotes, and code from feed HTML. Use the `feed_summary` filter in custom templates to sanitize feed excerpts.
 
 </details>
+
+## Resend usage report
+
+Get a separate email every Monday at 9 AM Pacific, even when no feeds have new posts.
+It shows how much of each daily and monthly allowance you've used, how much remains, and when each resets.
+Resend counts sent and received email across the account. The snapshot is taken just before the report itself goes out.
+
+![Sample report showing 18 of 100 daily emails and 1,260 of 3,000 monthly emails used](docs/images/resend-usage.png)
+
+The screenshot uses sample data. Run `make preview-usage` to render `usage-preview.html` offline.
+
+### Enable it in a fork <!-- omit in toc -->
+
+1. [Set up delivery](#send-email). The report uses the same sender and recipient.
+2. Resend's [Usage API](https://resend.com/changelog/account-usage-api) requires a full-access key. If your sending key is restricted, store a separate full-access key for the same account as the `RESEND_USAGE_API_KEY` Actions secret. Only the [report workflow](.github/workflows/resend-usage.yml) uses this secret.
+3. Set the Actions variable `RESEND_USAGE_REPORT` to `true`. Forks default to off. The original repository uses its existing personal digest inbox. Set the variable to `false` to stop reports in either case.
+
+### Change the schedule <!-- omit in toc -->
+
+Edit this block in [feeds.yaml](feeds.yaml), run `make sync-schedule`, and commit the config and workflow together.
+
+```yaml
+usage_report:
+  frequency: weekly
+  weekday: 1
+  hour_pacific: 9
+```
+
+Choose `daily`, `weekly` (0 for Sunday through 6 for Saturday), or `monthly` (the first of the month). The hour uses a 24-hour clock and follows Pacific daylight saving time.
+
+Changes to the report code or workflow on `main` trigger a read-only access check. It sends no email and logs no counts.
+If Resend denies access during a scheduled run, you'll get a permissions notice when sending is still available.
+If you've exhausted your sending quota, check the workflow run in Actions.
 
 ## Pricing
 
