@@ -24,7 +24,9 @@ jobs:
       # Each digest pushes its own state to main.
       max-parallel: 1
       matrix:
-        digest: ${{ fromJSON(github.event.schedule == '0 16 * * *' && '["openai","vitalik"]' || '["simon"]') }}
+        digest: >-
+          ${{ fromJSON(github.event.schedule == '0 16 * * *' && '["openai","vitalik"]' ||
+          github.event.schedule == '0 18 * * *' && '["simon","hacker-news"]' || '["simon"]') }}
     env:
       RSS_DIGEST: ${{ matrix.digest }}
       STATE_FILE: state/${{ matrix.digest }}-trial.json
@@ -47,7 +49,6 @@ jobs:
       - name: Send one digest of unseen posts
         env:
           RSS_SIMON_TRIAL_START: ${{ vars.RSS_SIMON_TRIAL_START }}
-          RSS_INCLUDE_HACKER_NEWS: ${{ github.event.schedule == '0 18 * * *' }}
           RESEND_TEST_RECIPIENT: ${{ vars.RESEND_TEST_RECIPIENT }}
           RESEND_TEST_API_KEY: ${{ secrets.RESEND_TEST_API_KEY }}
         run: uv run python -m rss_to_email.simon_trial

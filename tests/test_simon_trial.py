@@ -11,7 +11,6 @@ from rss_to_email.smoke import SIMON_FEED
 @pytest.fixture
 def sandbox_env(monkeypatch):
     monkeypatch.delenv("RSS_DIGEST", raising=False)
-    monkeypatch.delenv("RSS_INCLUDE_HACKER_NEWS", raising=False)
     for name, value in {
         "GITHUB_ACTIONS": "true",
         "GITHUB_EVENT_NAME": "schedule",
@@ -125,16 +124,15 @@ def test_daily_digests_are_independent_and_skip_archives(sandbox_env, monkeypatc
     assert not (tmp_path / "simon-trial.json").exists()
 
 
-def test_evening_digest_includes_hacker_news_and_remembers_sent_posts(sandbox_env, monkeypatch, tmp_path):
-    monkeypatch.setenv("RSS_INCLUDE_HACKER_NEWS", "true")
-    state = tmp_path / "seen.json"
-    monkeypatch.setattr("rss_to_email.simon_trial.STATE_PATH", state)
+def test_evening_digests_send_separate_emails_and_keep_separate_state(sandbox_env, monkeypatch, tmp_path):
+    monkeypatch.setattr("rss_to_email.simon_trial.STATE_PATH", tmp_path / "simon-trial.json")
 
     def fetch(feed):
+        assert str(feed.url) in {SIMON_FEED, HACKER_NEWS_FEED}
         published = datetime(2026, 5, 13, tzinfo=UTC)
         return [
             FeedItem(
-                id=str(feed.url),
+                id="shared-story",
                 title=f"New from {feed.category}",
                 url=feed.url,
                 published=published,
@@ -152,14 +150,20 @@ def test_evening_digest_includes_hacker_news_and_remembers_sent_posts(sandbox_en
 
     monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", fetch)
     monkeypatch.setattr("rss_to_email.simon_trial.resend.Emails.send", send)
-    run()
-    run()
+    for digest in ("simon", "hacker-news"):
+        monkeypatch.setenv("RSS_DIGEST", digest)
+        run()
+        run()
+        assert load_seen_ids(tmp_path / f"{digest}-trial.json") == {"shared-story"}
 
-    assert len(sent) == 1
-    assert sent[0]["subject"] == "Simon Willison and Hacker News digest: 2 new posts"
+    assert [email["subject"] for email in sent] == [
+        "Simon Willison digest: 1 new post",
+        "Hacker News digest: 1 new post",
+    ]
     assert "New from Simon Willison" in sent[0]["html"]
-    assert "New from Hacker News" in sent[0]["html"]
-    assert load_seen_ids(state) == {SIMON_FEED, HACKER_NEWS_FEED}
+    assert "New from Hacker News" not in sent[0]["html"]
+    assert "New from Hacker News" in sent[1]["html"]
+    assert "New from Simon Willison" not in sent[1]["html"]
 
 
 @pytest.mark.parametrize(

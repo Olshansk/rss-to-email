@@ -7,7 +7,6 @@ from hashlib import sha256
 from pathlib import Path
 
 import resend
-from requests.exceptions import RequestException
 
 from rss_to_email.config import EmailConfig, FeedConfig
 from rss_to_email.digest_builder import select_new_items
@@ -24,8 +23,9 @@ VITALIK_FEED = "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/
 DAILY_FEEDS = {
     "openai": FeedConfig(url=OPENAI_FEED, category="OpenAI"),
     "vitalik": FeedConfig(url=VITALIK_FEED, category="Vitalik Buterin"),
+    "hacker-news": FeedConfig(url=HACKER_NEWS_FEED, category="Hacker News"),
 }
-# Both feeds include years of history and publish some entries at midnight UTC.
+# OpenAI and Vitalik include years of history and publish some entries at midnight UTC.
 DAILY_START = datetime(2026, 12, 13, tzinfo=UTC)
 MAX_ITEMS = 30
 logger = logging.getLogger(__name__)
@@ -35,34 +35,19 @@ def select_posts(digest: str, seen_ids: set[str], start: datetime) -> tuple[str,
     """Collect one scheduled batch.
 
     How:
-    1. Fetch only the selected feed and exclude its pre-migration archive.
-    2. Keep the two daily digests separate from the morning and evening runs.
-    3. Add Hacker News to the evening run if available.
+    1. Fetch only the selected feed.
+    2. Apply the cutoff for archived posts on feeds that need one.
+    3. Select unseen posts using this digest's state.
     """
     feed = FeedConfig(url=SIMON_FEED, category="Simon Willison") if digest == "simon" else DAILY_FEEDS[digest]
     entries = fetch_feed(feed)
     if not entries:
         raise ValueError(f"{feed.category}'s feed returned no entries. Check the feed before resuming.")
-    if digest != "simon":
-        eligible = [item for item in entries if item.published >= DAILY_START]
-        return feed.category, select_new_items(eligible, seen_ids, MAX_ITEMS)
-
-    items = select_new_items([item for item in entries if item.published > start], seen_ids, MAX_ITEMS)
-    source = feed.category
-    if os.environ.get("RSS_INCLUDE_HACKER_NEWS") == "true":
-        try:
-            entries = fetch_feed(FeedConfig(url=HACKER_NEWS_FEED, category="Hacker News"))
-        except (RequestException, ValueError):
-            if not items:
-                raise
-            logger.warning("⚠️ Hacker News is unavailable. Sending only Simon Willison posts.")
-        else:
-            selected_ids = seen_ids | {item.id for item in items}
-            hacker_news = select_new_items(entries, selected_ids, MAX_ITEMS)
-            if hacker_news:
-                source = "Simon Willison and Hacker News" if items else "Hacker News"
-                items.extend(hacker_news)
-    return source, items
+    if digest == "simon":
+        entries = [item for item in entries if item.published > start]
+    elif digest != "hacker-news":
+        entries = [item for item in entries if item.published >= DAILY_START]
+    return feed.category, select_new_items(entries, seen_ids, MAX_ITEMS)
 
 
 def run() -> None:

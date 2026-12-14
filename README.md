@@ -63,7 +63,8 @@ The [personal digest workflow](.github/workflows/simon-sandbox.yml) runs only in
 | 6 AM | [Simon Willison](https://simonwillison.net/atom/everything/) |
 | 4 PM | [OpenAI News and Developer Blog](https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_openai_main.xml) |
 | 4 PM | [Vitalik Buterin](https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_vitalik.xml) in a separate email |
-| 6 PM | Simon Willison and [Hacker News](https://news.ycombinator.com/rss) together |
+| 6 PM | Simon Willison |
+| 6 PM | [Hacker News](https://news.ycombinator.com/rss) in a separate email |
 
 Choose `minimal`, `hackernews`, or `dark` for `digest.template`. Add your own Jinja template to [`templates/`](templates/) and use its filename without `.html`. The default template keeps links, lists, quotes, and code from feed HTML. Use the `feed_summary` filter in custom templates to sanitize feed excerpts.
 
