@@ -2,6 +2,20 @@
 
 Get new posts from the RSS and Atom feeds you follow in your inbox. Choose a digest or one email per post.
 
+> [!TIP]
+> **Setting up with a coding agent?** Copy this prompt into your agent. You can start with a topic or a favorite blog.
+>
+> ```text
+> Help me fork https://github.com/Olshansk/rss-to-email.
+> Follow AGENTS_GettingStarted.md in the repo.
+> Ask what I want to read and how often.
+> If I don't have feeds yet, suggest a few based on my interests
+> from https://github.com/Olshansk/rss-feeds.
+> Show me a preview before I decide whether to turn on delivery.
+> ```
+>
+> [Read the setup guide](AGENTS_GettingStarted.md) · [Browse available feeds](https://github.com/Olshansk/rss-feeds)
+
 GitHub Actions checks your feeds on a schedule, [Resend](https://resend.com/) delivers the email, and your repo tracks the posts it already sent.
 
 | Blogtrottr free email with an ad | Same post in RSS-to-Email |
@@ -71,6 +85,9 @@ Choose `minimal`, `hackernews`, or `dark` for `digest.template`. Add your own Ji
 </details>
 
 ## Resend usage report
+
+> [!TIP]
+> **Using a coding agent?** Start with the [setup prompt](AGENTS_GettingStarted.md#prompt), then ask it to preview the optional Resend report and help you choose a schedule.
 
 Get a separate email every Monday at 9 AM Pacific, even when no feeds have new posts.
 It shows how much of each daily and monthly allowance you've used, how much remains, and when each resets.
