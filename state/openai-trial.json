@@ -1,10 +1,17 @@
 {
-  "last_updated": "2026-12-15T00:11:14.997315+00:00",
+  "last_updated": "2026-12-16T00:10:16.714050+00:00",
   "seen_ids": [
     "https://developers.openai.com/blog/building-afterlight-with-astra",
     "https://openai.com/business/customer-stories/coderabbit-design-production-codex",
+    "https://openai.com/business/customer-stories/meesho-code-review-codex",
+    "https://openai.com/business/customer-stories/mixi-codex",
+    "https://openai.com/business/customer-stories/ollive-ai-decisions-api",
+    "https://openai.com/index/dynamic-weird-machine-programming",
+    "https://openai.com/index/enterprise-ai-in-2027",
     "https://openai.com/index/is-insurance-the-answer",
     "https://openai.com/index/meet-skydive",
-    "https://openai.com/index/norad-tracks-santa-2026"
+    "https://openai.com/index/norad-tracks-santa-2026",
+    "https://openai.com/index/preserving-human-understanding",
+    "https://openai.com/index/the-judgement-bubble"
   ]
 }
