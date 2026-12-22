@@ -1,7 +1,8 @@
 {
-  "last_updated": "2026-12-20T00:08:31.329097+00:00",
+  "last_updated": "2026-12-22T00:08:45.989947+00:00",
   "seen_ids": [
     "https://developers.openai.com/blog/building-afterlight-with-astra",
+    "https://developers.openai.com/blog/webmcp-with-dots",
     "https://openai.com/business/customer-stories/abundance-wealth-counselors",
     "https://openai.com/business/customer-stories/brex-daybreak-security-reviews",
     "https://openai.com/business/customer-stories/coderabbit-design-production-codex",
@@ -15,14 +16,18 @@
     "https://openai.com/index/enterprise-ai-in-2027",
     "https://openai.com/index/faster-inference-with-etched",
     "https://openai.com/index/global-post-election-report",
+    "https://openai.com/index/gpt-ada-physics",
     "https://openai.com/index/how-we-built-intelligent-ui",
     "https://openai.com/index/human-oversight-of-ai-research",
+    "https://openai.com/index/introducing-gpt-6-2-cyber",
     "https://openai.com/index/introducing-gpt-live-1-2",
     "https://openai.com/index/is-insurance-the-answer",
     "https://openai.com/index/market-beyond-your-means",
     "https://openai.com/index/meet-skydive",
+    "https://openai.com/index/next-generation-game-development",
     "https://openai.com/index/norad-tracks-santa-2026",
     "https://openai.com/index/preserving-human-understanding",
-    "https://openai.com/index/the-judgement-bubble"
+    "https://openai.com/index/the-judgement-bubble",
+    "https://openai.com/index/voyager"
   ]
 }
