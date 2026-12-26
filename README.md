@@ -24,6 +24,15 @@ GitHub Actions checks your feeds on a schedule, [Resend](https://resend.com/) de
 
 Both screenshots show the same [post from Simon Willison’s feed](https://simonwillison.net/2026/Dec/4/datasette-lite/). The Blogtrottr crop shows the ad above the post.
 
+<details>
+<summary>One daily HN email using RSS</summary>
+
+![Hacker News digest with a linked list of 30 posts and the first two story cards](docs/images/hacker-news-digest.png)
+
+A preview of a delivered digest from the [Hacker News RSS feed](https://news.ycombinator.com/rss), rendered without inbox details.
+
+</details>
+
 [Try it](#try-it) · [Send email](#send-email) · [Resend usage report](#resend-usage-report) · [Pricing](#pricing) · [Reference](#reference)
 
 ## Try it
