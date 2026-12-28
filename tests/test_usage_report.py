@@ -132,11 +132,21 @@ def test_invalid_data_does_not_send_or_expose_details(scheduled, failure):
     send.assert_not_called()
 
 
+def test_usage_report_percent_first_and_resend_link():
+    usage = report.EmailUsage(daily=report.Quota(used=1, limit=100), monthly=report.Quota(used=73, limit=3000))
+    html = report.render_report(usage, datetime.now(UTC))
+    assert 'href="https://resend.com/"' in html
+    assert "1%</strong> (1 of 100 used)" in html
+    assert "2%</strong> (73 of 3,000 used)" in html
+
+
 def test_zero_unlimited_and_over_limit():
     usage = report.EmailUsage(daily=report.Quota(used=0, limit=None), monthly=report.Quota(used=103, limit=100))
     html = report.render_report(usage, datetime.now(UTC))
     assert "Unlimited" in html and "3 over limit" in html and "103%" in html
     assert "width:103%" not in html
+    assert "0</strong> used" in html
+    assert "103%</strong> (103 of 100 used)" in html
     assert report.Quota(used=0, limit=0).percent is None
 
 

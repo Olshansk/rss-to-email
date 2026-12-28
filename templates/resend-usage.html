@@ -10,7 +10,7 @@
     <div style="max-width:560px;margin:auto;background:#fff;border:1px solid #d9e3ee;border-radius:16px;overflow:hidden">
       <div style="padding:26px;background:#132c44;color:white">
         <div style="font-size:12px;letter-spacing:2px;font-weight:bold;color:#8de5ce">RSS-TO-EMAIL</div>
-        <h1 style="font-size:26px;margin:12px 0 8px">Resend email usage</h1>
+        <h1 style="font-size:26px;margin:12px 0 8px"><a href="https://resend.com/" style="color:white;text-decoration:underline">Resend</a> email usage</h1>
         <div style="font-size:14px;color:#cfdfed">{{ now.strftime('%B %d, %Y at %H:%M UTC') }}</div>
       </div>
       {% if usage %}
@@ -25,9 +25,11 @@
           </tr>
         </table>
         <div style="font-size:15px;margin-top:12px;color:#52647a">
-          <strong style="font-size:26px;color:#14283e">{{ "{:,}".format(quota.used) }}</strong>
-          {% if quota.limit is not none %} of {{ "{:,}".format(quota.limit) }}{% endif %} used
-          {% if quota.percent is not none %} &middot; {{ quota.percent }}%{% endif %}
+          {% if quota.percent is not none %}
+          <strong style="font-size:26px;color:#14283e">{{ quota.percent }}%</strong> ({{ "{:,}".format(quota.used) }} of {{ "{:,}".format(quota.limit) }} used)
+          {% else %}
+          <strong style="font-size:26px;color:#14283e">{{ "{:,}".format(quota.used) }}</strong>{% if quota.limit is not none %} of {{ "{:,}".format(quota.limit) }}{% endif %} used
+          {% endif %}
         </div>
         {% if quota.percent is not none %}
         <div style="background:#e6edf4;height:9px;border-radius:5px;margin-top:12px">
