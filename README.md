@@ -122,14 +122,21 @@ If you've exhausted your sending quota, check the workflow run in Actions.
 
 ## Pricing
 
-USD as of December 5, 2026.
+USD as of December 5, 2026, except where noted.
 
 | Service | Cost | What it covers |
 | --- | --- | --- |
 | RSS-to-Email | Free (MIT) | Local preview and the software. Automated delivery uses GitHub Actions and Resend. |
 | Blogtrottr | Free with ads. No Ads is $10.59 / 6 months or $18.99 / year. | Hosted RSS-to-email with unlimited subscriptions on these tiers. [Plans and pricing](https://blogtrottr.com/pricing/?cur=usd) |
+| Buttondown | Basic was $9 / month in a December 28, 2026 upgrade offer for up to 1,000 subscribers. | Hosted newsletter RSS-to-email automation. [Pricing](https://buttondown.com/pricing) · [RSS-to-email documentation](https://docs.buttondown.com/rss-to-email) |
 | Resend | Free for 3,000 emails / month and 100 / day. Pro is $20 / month for 50,000. | Email delivery. Regular sending uses a verified domain, which may cost extra if you need to buy one. [Transactional pricing](https://resend.com/pricing?product=transactional) |
 | GitHub Actions | Free on standard runners in public repos. Private repos draw from the account’s included usage. | Scheduled runs. Private usage beyond the included allowance can incur charges. [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+
+### Why bring your own email account?
+
+Hosted RSS-to-email services have to fund delivery and their own infrastructure. For example, Buttondown's December 28, 2026 upgrade offer bundled RSS-to-email into monthly plans at $9 (1,000 subscribers), $29 (5,000), $79 (10,000), and $139 (20,000). These are a dated offer, not a guarantee of current pricing. Its public pricing page also lists RSS-to-email as a $9/month add-on.
+
+RSS-to-Email takes a different approach: the software is free, and readers use their own Resend account and sending key. Each reader controls their own quota, billing and domain; there is no shared sending allowance or subscription fee charged by this project. Light personal usage can fit within the provider's free tier. Higher volume, a purchased sending domain or private GitHub Actions usage may cost extra. This keeps the cost of sending with the person who actually sends the email, rather than bundling it into the software.
 
 ## Reference
 
