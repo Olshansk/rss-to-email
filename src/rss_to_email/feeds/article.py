@@ -98,6 +98,10 @@ def extract(data: bytes, mime: str, discussion: bool = False) -> str:
     return excerpt if len(excerpt) >= 250 else ""
 
 
+class SourceError(Exception):
+    """Fixed worker exit code. Do not propagate exception text or URLs."""
+
+
 def read_article(url: str) -> str:
     """Convert a public URL to a bounded excerpt, fetching only the submitted HN story for self posts."""
     original = urlsplit(url)
@@ -129,14 +133,19 @@ def read_article(url: str) -> str:
                 if response.get_redirect_location():
                     url = urljoin(url, response.headers["Location"])
                     continue
-                if response.status != 200 or response.headers.get("Content-Encoding", "identity") != "identity":
-                    return ""
+                if response.status != 200:
+                    raise SourceError(20)
+                if response.headers.get("Content-Encoding", "identity") != "identity":
+                    raise SourceError(22)
                 data = response.read(MAX_BYTES + 1, decode_content=False)
                 if len(data) > MAX_BYTES:
-                    return ""
+                    raise SourceError(21)
                 mime = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
-                return extract(data, mime, discussion)
-    return ""
+                try:
+                    return extract(data, mime, discussion)
+                except Exception as error:
+                    raise SourceError(23) from error
+    raise SourceError(24)
 
 
 if __name__ == "__main__":
@@ -146,4 +155,7 @@ if __name__ == "__main__":
 
         resource.setrlimit(resource.RLIMIT_AS, (1024**3, 1024**3))
         resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
-    print(read_article(sys.stdin.read()))
+    try:
+        print(read_article(sys.stdin.read()))
+    except SourceError as error:
+        sys.exit(error.args[0])

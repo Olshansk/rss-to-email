@@ -2,6 +2,7 @@
 
 import json
 import logging
+import math
 import os
 import re
 import subprocess
@@ -67,7 +68,64 @@ def preserves_evidence(text: str, result: str) -> bool:
     return True
 
 
-def infer(text: str) -> str:
+def assess(body: dict, text: str, report: dict) -> str:
+    """Allowlist diagnostics before checking the delivery gate. Never log model prose."""
+    usage = body.get("usage") or {}
+    if isinstance(usage, dict):
+        for field in ("prompt_tokens", "completion_tokens", "total_tokens", "cost"):
+            value = usage.get(field)
+            if type(value) in (int, float) and 0 <= value < 1e10 and math.isfinite(value):
+                report[field] = value
+    model = body.get("model")
+    if isinstance(model, str) and re.fullmatch(r"[a-zA-Z0-9_.-]{1,48}/[a-zA-Z0-9_.:-]{1,96}", model):
+        report["model"] = model
+    if body.get("error"):
+        report["outcome"] = "routing_error"
+        return ""
+    choices = body.get("choices") or []
+    choice = choices[0] if choices else {}
+    finish = choice.get("finish_reason")
+    report["finish_reason"] = (
+        finish if finish in ("stop", "length", "tool_calls", "content_filter", "error") else "unknown"
+    )
+    if model != MODEL:
+        report["outcome"] = "model_mismatch" if model else "invalid_response"
+        return ""
+    if finish != "stop":
+        report["outcome"] = "finish_rejected" if finish else "invalid_response"
+        return ""
+    content = (choice.get("message") or {}).get("content")
+    if not isinstance(content, str):
+        report["outcome"] = "invalid_response"
+        return ""
+    result = " ".join(content.split())
+    sentences = len(re.split(r"(?<=[.!?])\s+", result)) if result else 0
+    words = len(result.split())
+    report.update(
+        sentences=sentences,
+        words=words,
+        prompt_target=sentences == 2 and words < 75 and result.endswith((".", "!", "?")),
+    )
+    if result == "UNAVAILABLE":
+        report["outcome"] = "abstained"
+    elif (
+        not 2 <= sentences <= 5
+        or not 60 <= len(result) <= 900
+        or result[-1] not in ".!?"
+        or re.search(r"[<>@]|https?:|www\.|UNAVAILABLE", result, re.I)
+    ):
+        report["outcome"] = "format_rejected"
+    elif not preserves_evidence(text, result):
+        report["outcome"] = "evidence_rejected"
+    else:
+        report.update(outcome="accepted", editorial_candidate=report["prompt_target"])
+        return result
+    return ""
+
+
+def infer(text: str, report: dict | None = None) -> str:
+    report = {} if report is None else report
+    report["outcome"] = "missing_key"
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:
         return ""
@@ -94,33 +152,15 @@ def infer(text: str) -> str:
             {"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
         )
         response = conn.getresponse()
+        report["http_status"] = response.status
         if response.status != 200:
+            report["outcome"] = "http_error"
             return ""
-        body = json.loads(response.read(65536))
-        if body.get("model") != MODEL:
+        report["outcome"] = "invalid_response"
+        try:
+            return assess(json.loads(response.read(65536)), text, report)
+        except (ValueError, AttributeError, KeyError, TypeError, IndexError):
             return ""
-        usage = body.get("usage") or {}
-        logging.getLogger(__name__).info(
-            "OpenRouter %s input=%d output=%d cost_usd=%.8f",
-            MODEL,
-            usage.get("prompt_tokens", 0),
-            usage.get("completion_tokens", 0),
-            usage.get("cost") or 0,
-        )
-        choice = body["choices"][0]
-        if choice["finish_reason"] != "stop":
-            return ""
-        result = " ".join(choice["message"]["content"].split())
-        sentences = re.split(r"(?<=[.!?])\s+", result)
-        if (
-            not 2 <= len(sentences) <= 5
-            or not 60 <= len(result) <= 900
-            or result[-1] not in ".!?"
-            or not preserves_evidence(text, result)
-            or re.search(r"[<>@]|https?:|www\.|UNAVAILABLE", result, re.I)
-        ):
-            return ""
-        return result
     finally:
         conn.close()
 
@@ -134,33 +174,44 @@ def enrich(items: list[FeedItem]) -> list[FeedItem]:
     stats = Counter()
     cache: dict[str, str] = {}
     enriched = []
-    for item in items:
+    for position, item in enumerate(items, 1):
+        report = {"position": position}
         url = str(item.url)
         if url in cache:
-            stats["cached"] += 1
+            report["outcome"] = "cached"
         elif mode == "openrouter" and not os.getenv("OPENROUTER_API_KEY"):
-            stats["model_unavailable"] += 1
+            report["outcome"] = "model_unavailable"
         elif stats["fetch_attempts"] >= MAX_REQUESTS or time.monotonic() >= deadline:
-            stats["budget_exhausted"] += 1
+            report["outcome"] = "budget_exhausted"
         else:
             stats["fetch_attempts"] += 1
             stage = "source"
             cache[url] = ""
             try:
                 text = article_text(url)
+                report["outcome"] = "extraction_empty"
                 if text:
                     stats["extracted"] += 1
+                    report["outcome"] = "source_only"
                     if mode == "openrouter":
                         stage = "model"
-                        cache[url] = infer(text)
-                        stats["generated" if cache[url] else "model_rejected"] += 1
-                else:
-                    stats["source_unusable"] += 1
+                        cache[url] = infer(text, report)
+            except subprocess.CalledProcessError as error:
+                report["outcome"] = {
+                    20: "source_http",
+                    21: "source_size",
+                    22: "source_encoding",
+                    23: "extraction_error",
+                    24: "source_redirect",
+                }.get(error.returncode, "source_error")
             except (TimeoutError, subprocess.TimeoutExpired):
-                stats[f"{stage}_timeout"] += 1
+                report["outcome"] = f"{stage}_timeout"
             except Exception:
-                # A bad page, missing extractor or failed model must never suppress a story.
-                stats[f"{stage}_error"] += 1
+                report["outcome"] = f"{stage}_error"
+        stats[report["outcome"]] += 1
+        if report.get("editorial_candidate"):
+            stats["editorial_candidates"] += 1
+        logging.getLogger(__name__).info("HN diagnostic %s", json.dumps(report, sort_keys=True))
         enriched.append(item.model_copy(update={"article_summary": cache.get(url, "")}))
     logging.getLogger(__name__).info("HN enrichment %.1fs %s", time.monotonic() - started, dict(stats))
     return enriched

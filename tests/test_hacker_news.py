@@ -74,7 +74,7 @@ def test_batch(monkeypatch):
         return "" if url.endswith("/3") else TEXT
 
     monkeypatch.setattr(hn, "article_text", fetch)
-    monkeypatch.setattr(hn, "infer", lambda text: "<script>unsafe</script>")
+    monkeypatch.setattr(hn, "infer", lambda text, report: "<script>unsafe</script>")
     monkeypatch.delenv("HN_SUMMARIES", raising=False)
     assert hn.enrich(items) is items and not calls
     monkeypatch.setenv("HN_SUMMARIES", "openrouter")
@@ -154,7 +154,8 @@ def test_public_html_and_size_limit(monkeypatch):
     assert article.read_article("https://example.org") == (TEXT * 4).strip()
     response.read.assert_called_once_with(article.MAX_BYTES + 1, decode_content=False)
     response.read.return_value = b"x" * (article.MAX_BYTES + 1)
-    assert article.read_article("https://example.org") == ""
+    with pytest.raises(article.SourceError, match="21"):
+        article.read_article("https://example.org")
 
 
 def test_reject_invented_figures_and_dropped_qualifiers():
@@ -223,3 +224,95 @@ def test_noise_and_excerpt_limits():
     for title in ["Navigation Menu", "Comments", "Leave a Reply", "15 thoughts on this post"]:
         assert not article.extract(f"<h2>{title}</h2><p>{TEXT * 5}</p>".encode(), "text/html")
     assert len(article.extract((TEXT * 100).encode(), "text/plain")) == article.MAX_CHARS
+
+
+@pytest.mark.parametrize(
+    ("answer", "outcome", "target"),
+    [
+        (TEXT, "accepted", True),
+        (TEXT + "Third sentence.", "accepted", False),
+        ("One sentence. " + "word " * 73 + "end.", "accepted", False),
+        ("UNAVAILABLE", "abstained", False),
+        ("Too short. Still short.", "format_rejected", True),
+        ("New measurements showed 999 failures. Engineers recorded the result.", "evidence_rejected", True),
+    ],
+)
+def test_separate_prompt_and_delivery_checks(answer, outcome, target):
+    report = {}
+    body = {"model": hn.MODEL, "choices": [{"finish_reason": "stop", "message": {"content": answer}}]}
+    assert bool(hn.assess(body, TEXT, report)) == (outcome == "accepted")
+    assert report["outcome"] == outcome
+    assert report["prompt_target"] is target
+    assert bool(report.get("editorial_candidate")) == (target and outcome == "accepted")
+
+
+@pytest.mark.parametrize(
+    ("model", "finish", "expected"),
+    [
+        ("other/model", "stop", "model_mismatch"),
+        (hn.MODEL, "length", "finish_rejected"),
+        (hn.MODEL, "content_filter", "finish_rejected"),
+    ],
+)
+def test_usage_survives_rejection(model, finish, expected):
+    report = {}
+    body = {
+        "model": model,
+        "usage": {"prompt_tokens": 321, "completion_tokens": 13, "cost": 0.0003, "extra": "private"},
+        "choices": [{"finish_reason": finish, "message": {"content": "private"}}],
+    }
+    assert not hn.assess(body, TEXT, report)
+    assert report == {
+        "model": model,
+        "finish_reason": finish,
+        "outcome": expected,
+        "prompt_tokens": 321,
+        "completion_tokens": 13,
+        "cost": 0.0003,
+    }
+
+
+def test_no_provider_dump(monkeypatch, caplog):
+    monkeypatch.setenv("HN_SUMMARIES", "openrouter")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-secret")
+    monkeypatch.setattr(hn, "article_text", lambda url: "private-source")
+    http = MagicMock()
+    monkeypatch.setattr(hn, "HTTPSConnection", http)
+    response = http.return_value.getresponse.return_value
+    response.status = 200
+    response.read.return_value = b'{"error":{"message":"private-error"}}'
+    with caplog.at_level("INFO"):
+        hn.enrich([story(1)])
+        response.status = 429
+        hn.enrich([story(2)])
+    assert "routing_error" in caplog.text and "http_error" in caplog.text and "429" in caplog.text
+    assert "private" not in caplog.text and "test-secret" not in caplog.text
+
+
+def test_archive_replay(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from rss_to_email import benchmark
+
+    (tmp_path / "templates").symlink_to(Path("templates").resolve(), target_is_directory=True)
+
+    items = [story(i) for i in range(30)]
+    monkeypatch.delenv("HN_SUMMARIES", raising=False)
+    archive = tmp_path / "original.html"
+    archive.write_text(compose("hacker-news", "HN", items)[1])
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HN_SUMMARIES", "openrouter")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fake")
+    fetch = MagicMock(return_value=TEXT)
+    infer = MagicMock(return_value=TEXT)
+    monkeypatch.setattr(hn, "article_text", fetch)
+    monkeypatch.setattr(hn, "infer", infer)
+    monkeypatch.setattr("sys.argv", ["benchmark", str(archive)])
+    benchmark.main()
+    fetch.assert_called_once_with(str(items[0].url))
+    infer.assert_not_called()
+    monkeypatch.setattr("sys.argv", ["benchmark", str(archive), "--live"])
+    benchmark.main()
+    infer.assert_called_once()
+    assert not (tmp_path / "state").exists()
+    assert [x.url for x in benchmark.stories(archive.read_text())] == [x.url for x in items]
