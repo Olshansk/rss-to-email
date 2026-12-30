@@ -46,15 +46,10 @@ jobs:
       - run: uv sync --locked
       - name: Check repository config
         run: uv run python -m rss_to_email.setup --check
-      - name: Prepare local HN model
-        id: model
-        if: matrix.digest == 'hacker-news' && vars.HN_SUMMARIES == 'local'
-        continue-on-error: true
-        timeout-minutes: 3
-        run: bash scripts/start-hn-model.sh
       - name: Send one digest of unseen posts
         env:
-          HN_SUMMARIES: ${{ steps.model.outcome == 'success' && 'local' || steps.model.outcome == 'failure' && 'unavailable' || '' }}
+          HN_SUMMARIES: ${{ matrix.digest == 'hacker-news' && vars.HN_SUMMARIES == 'openrouter' && 'openrouter' || '' }}
+          OPENROUTER_API_KEY: ${{ matrix.digest == 'hacker-news' && vars.HN_SUMMARIES == 'openrouter' && secrets.OPENROUTER_API_KEY || '' }}
           RSS_SIMON_TRIAL_START: ${{ vars.RSS_SIMON_TRIAL_START }}
           RESEND_TEST_RECIPIENT: ${{ vars.RESEND_TEST_RECIPIENT }}
           RESEND_TEST_API_KEY: ${{ secrets.RESEND_TEST_API_KEY }}

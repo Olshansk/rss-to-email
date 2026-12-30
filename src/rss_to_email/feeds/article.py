@@ -1,16 +1,18 @@
 """Read limited public source text in a short-lived, credential-free worker."""
 
+import io
 import ipaddress
+import json
+import re
 import socket
-import subprocess
 import sys
 from urllib.parse import urljoin, urlsplit
 
+import nh3
 import urllib3
-from bs4 import BeautifulSoup
 
 MAX_BYTES = 2_000_000
-MAX_CHARS = 2300
+MAX_CHARS = 10000
 HN = "news.ycombinator.com"
 
 
@@ -33,25 +35,49 @@ def public_pool(url: str):
 
 
 def extract(data: bytes, mime: str, discussion: bool = False) -> str:
-    if mime == "application/pdf":
-        text = subprocess.run(
-            ["pdftotext", "-l", "3", "-", "-"], input=data, capture_output=True, timeout=3, check=True
-        ).stdout.decode(errors="replace")
+    """Convert only the declared public document type. No URL handlers, OCR or plugins."""
+    from markitdown import MarkItDown, StreamInfo
+    from markitdown.converters import HtmlConverter, PdfConverter, PlainTextConverter
+
+    if discussion:
+        post = json.loads(data)
+        if not post or post.get("type") != "story" or post.get("dead") or post.get("deleted"):
+            return ""
+        data = (post.get("text") or "").encode()
+        mime = "text/html"
+    if mime in {"text/html", "application/xhtml+xml"}:
+        # Remove active content, navigation and URL attributes before conversion.
+        clean = nh3.clean(
+            data.decode(errors="replace"),
+            tags={"p", "article", "main", "h1", "h2", "h3", "h4", "br", "li", "ul", "ol", "pre", "code", "blockquote"},
+            clean_content_tags={
+                "script",
+                "style",
+                "nav",
+                "footer",
+                "aside",
+                "form",
+                "template",
+                "noscript",
+                "iframe",
+                "svg",
+                "button",
+            },
+        )
+        data = clean.encode()
+        converter, extension = HtmlConverter(), ".html"
+    elif mime == "application/pdf" and data.startswith(b"%PDF-"):
+        converter, extension = PdfConverter(), ".pdf"
     elif mime == "text/plain":
-        text = data.decode(errors="replace")
-    elif mime in {"text/html", "application/xhtml+xml"}:
-        soup = BeautifulSoup(data, "html.parser")
-        for element in soup.select("script,style,nav,footer,aside,form,template,noscript,iframe,svg,[hidden]"):
-            element.decompose()
-        if discussion:
-            body = soup.select_one(".toptext, .fatitem .commtext")
-            text = body.get_text(" ", strip=True) if body else ""
-        else:
-            body = soup.select_one("article,main,[role=main]") or soup
-            text = " ".join(p.get_text(" ", strip=True) for p in body.select("p,blockquote,li"))
+        converter, extension = PlainTextConverter(), ".txt"
     else:
         return ""
-    text = " ".join(text.split())
+    engine = MarkItDown(enable_builtins=False, enable_plugins=False)
+    engine.register_converter(converter)
+    document = engine.convert_stream(
+        io.BytesIO(data), stream_info=StreamInfo(mimetype=mime, extension=extension, charset="utf-8")
+    )
+    text = " ".join(document.text_content.split())
     if any(
         marker in text.lower()
         for marker in (
@@ -59,18 +85,31 @@ def extract(data: bytes, mime: str, discussion: bool = False) -> str:
             "verify you are human",
             "enable javascript and cookies",
             "sign in to continue",
+            "just a moment...",
+            "access denied",
+            "checking your browser",
         )
     ):
         return ""
-    return text[:MAX_CHARS] if len(text) >= 250 else ""
+    excerpt = text[:MAX_CHARS]
+    # MarkItDown converts whole pages. Abstain when obvious site chrome or replies survive.
+    if re.search(r"## Navigation Menu|#+ (?:Comments|Leave a Reply|\d+ thoughts on)\b", excerpt, re.I):
+        return ""
+    return excerpt if len(excerpt) >= 250 else ""
 
 
 def read_article(url: str) -> str:
+    """Convert a public URL to a bounded excerpt, fetching only the submitted HN story for self posts."""
     original = urlsplit(url)
+    discussion = original.hostname == HN
+    if discussion:
+        match = re.fullmatch(r"id=([0-9]+)", original.query)
+        if original.path != "/item" or not match:
+            return ""
+        url = f"https://hacker-news.firebaseio.com/v0/item/{match[1]}.json"
     for _ in range(4):
         parts = urlsplit(url)
-        discussion = parts.hostname == HN
-        if discussion and (original.hostname != HN or original.path != "/item" or parts.path != "/item"):
+        if parts.hostname == HN or (discussion and parts.hostname != "hacker-news.firebaseio.com"):
             return ""
         with public_pool(url) as pool:
             response = pool.urlopen(
@@ -101,10 +140,10 @@ def read_article(url: str) -> str:
 
 
 if __name__ == "__main__":
-    # Linux runner limits also apply to the optional PDF decoder child process.
+    # Limit conversion resources in the disposable Linux worker.
     if sys.platform == "linux":
         import resource
 
-        resource.setrlimit(resource.RLIMIT_AS, (384 * 1024**2, 384 * 1024**2))
+        resource.setrlimit(resource.RLIMIT_AS, (1024**3, 1024**3))
         resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
     print(read_article(sys.stdin.read()))

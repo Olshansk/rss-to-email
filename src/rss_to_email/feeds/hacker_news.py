@@ -1,4 +1,4 @@
-"""Optional on-runner inference for already selected official HN items."""
+"""Optional OpenRouter inference for already selected official HN items."""
 
 import json
 import logging
@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from http.client import HTTPConnection
+from http.client import HTTPSConnection
 
 from rss_to_email.config import FeedConfig
 from rss_to_email.models import FeedItem
@@ -16,6 +16,8 @@ from rss_to_email.models import FeedItem
 from .base import Source
 
 HACKER_NEWS_FEED = "https://news.ycombinator.com/rss"
+MODEL = "deepseek/deepseek-v4.1-flash-1214"
+MAX_REQUESTS = 30
 PROMPT = """Summarize only the supplied public source excerpt in two concise factual sentences (under 75 words).
 Use third person. Give a specific mechanism or result. Avoid title restatements and repetition.
 Keep uncertainty such as "likely" or "alleged". Never turn a suspicion or charge into a fact.
@@ -33,7 +35,7 @@ def article_text(url: str) -> str:
         capture_output=True,
         check=True,
         timeout=9,
-        env={"PATH": os.defpath},
+        env={"PATH": os.defpath, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
     ).stdout.strip()
 
 
@@ -66,7 +68,15 @@ def preserves_evidence(text: str, result: str) -> bool:
 
 
 def infer(text: str) -> str:
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        return ""
+    # Bound the UTF-8 input as well as character count for multilingual sources.
+    text = text.encode()[:12000].decode(errors="ignore")
     payload = {
+        "model": MODEL,
+        "provider": {"allow_fallbacks": False, "max_price": {"prompt": 0.30, "completion": 1.20, "request": 0}},
+        "reasoning": {"enabled": False},
         "messages": [
             {"role": "system", "content": PROMPT},
             {"role": "user", "content": json.dumps({"excerpt": text}, ensure_ascii=False)},
@@ -75,13 +85,29 @@ def infer(text: str) -> str:
         "max_tokens": 160,
         "stream": False,
     }
-    conn = HTTPConnection("127.0.0.1", 18081, timeout=23)
+    conn = HTTPSConnection("openrouter.ai", timeout=23)
     try:
-        conn.request("POST", "/v1/chat/completions", json.dumps(payload), {"Content-Type": "application/json"})
+        conn.request(
+            "POST",
+            "/api/v1/chat/completions",
+            json.dumps(payload),
+            {"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+        )
         response = conn.getresponse()
         if response.status != 200:
             return ""
-        choice = json.loads(response.read(16384))["choices"][0]
+        body = json.loads(response.read(65536))
+        if body.get("model") != MODEL:
+            return ""
+        usage = body.get("usage") or {}
+        logging.getLogger(__name__).info(
+            "OpenRouter %s input=%d output=%d cost_usd=%.8f",
+            MODEL,
+            usage.get("prompt_tokens", 0),
+            usage.get("completion_tokens", 0),
+            usage.get("cost") or 0,
+        )
+        choice = body["choices"][0]
         if choice["finish_reason"] != "stop":
             return ""
         result = " ".join(choice["message"]["content"].split())
@@ -101,7 +127,7 @@ def infer(text: str) -> str:
 
 def enrich(items: list[FeedItem]) -> list[FeedItem]:
     mode = os.getenv("HN_SUMMARIES")
-    if mode not in {"local", "unavailable"}:
+    if mode not in {"openrouter", "sources"}:
         return items
     started = time.monotonic()
     deadline = started + 450
@@ -112,9 +138,9 @@ def enrich(items: list[FeedItem]) -> list[FeedItem]:
         url = str(item.url)
         if url in cache:
             stats["cached"] += 1
-        elif mode != "local":
+        elif mode == "openrouter" and not os.getenv("OPENROUTER_API_KEY"):
             stats["model_unavailable"] += 1
-        elif time.monotonic() >= deadline:
+        elif stats["fetch_attempts"] >= MAX_REQUESTS or time.monotonic() >= deadline:
             stats["budget_exhausted"] += 1
         else:
             stats["fetch_attempts"] += 1
@@ -124,9 +150,10 @@ def enrich(items: list[FeedItem]) -> list[FeedItem]:
                 text = article_text(url)
                 if text:
                     stats["extracted"] += 1
-                    stage = "model"
-                    cache[url] = infer(text)
-                    stats["generated" if cache[url] else "model_rejected"] += 1
+                    if mode == "openrouter":
+                        stage = "model"
+                        cache[url] = infer(text)
+                        stats["generated" if cache[url] else "model_rejected"] += 1
                 else:
                     stats["source_unusable"] += 1
             except (TimeoutError, subprocess.TimeoutExpired):
