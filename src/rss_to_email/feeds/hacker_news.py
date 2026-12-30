@@ -1,11 +1,13 @@
 """Optional on-runner inference for already selected official HN items."""
 
 import json
+import logging
 import os
 import re
 import subprocess
 import sys
 import time
+from collections import Counter
 from http.client import HTTPConnection
 
 from rss_to_email.config import FeedConfig
@@ -70,19 +72,39 @@ def enrich(items: list[FeedItem]) -> list[FeedItem]:
     mode = os.getenv("HN_SUMMARIES")
     if mode not in {"local", "unavailable"}:
         return items
-    deadline = time.monotonic() + 450
+    started = time.monotonic()
+    deadline = started + 450
+    stats = Counter()
     cache: dict[str, str] = {}
     enriched = []
     for item in items:
         url = str(item.url)
-        if url not in cache and mode == "local" and time.monotonic() < deadline:
+        if url in cache:
+            stats["cached"] += 1
+        elif mode != "local":
+            stats["model_unavailable"] += 1
+        elif time.monotonic() >= deadline:
+            stats["budget_exhausted"] += 1
+        else:
+            stats["fetch_attempts"] += 1
+            stage = "source"
+            cache[url] = ""
             try:
                 text = article_text(url)
-                cache[url] = infer(text) if text else ""
+                if text:
+                    stats["extracted"] += 1
+                    stage = "model"
+                    cache[url] = infer(text)
+                    stats["generated" if cache[url] else "model_rejected"] += 1
+                else:
+                    stats["source_unusable"] += 1
+            except (TimeoutError, subprocess.TimeoutExpired):
+                stats[f"{stage}_timeout"] += 1
             except Exception:
                 # A bad page, missing extractor or failed model must never suppress a story.
-                cache[url] = ""
+                stats[f"{stage}_error"] += 1
         enriched.append(item.model_copy(update={"article_summary": cache.get(url, "")}))
+    logging.getLogger(__name__).info("HN enrichment %.1fs %s", time.monotonic() - started, dict(stats))
     return enriched
 
 

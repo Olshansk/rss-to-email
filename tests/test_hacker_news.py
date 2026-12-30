@@ -119,7 +119,7 @@ def test_worker_environment_and_deadline(monkeypatch):
     hn.article_text("https://example.org")
     assert set(run.call_args.kwargs["env"]) == {"PATH"}
     monkeypatch.setenv("HN_SUMMARIES", "local")
-    monkeypatch.setattr(hn.time, "monotonic", MagicMock(side_effect=[0, 451]))
+    monkeypatch.setattr(hn.time, "monotonic", MagicMock(side_effect=[0, 451, 451]))
     assert hn.enrich([story(1)])[0].article_summary == ""
     assert run.call_count == 1
 
