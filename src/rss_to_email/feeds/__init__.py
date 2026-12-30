@@ -1,4 +1,4 @@
-"""Personal digest registry. Copy hacker_news.py for a pass-through feed."""
+"""Personal digest registry. Source(feed) passes selected items through unchanged."""
 
 from . import hacker_news, openai, simon, vitalik
 

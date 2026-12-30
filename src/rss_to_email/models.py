@@ -10,6 +10,7 @@ class FeedItem(BaseModel):
     title: str
     url: HttpUrl
     summary: str = ""
+    article_summary: str | None = None
     summary_is_html: bool = False
     published: datetime
     feed_title: str

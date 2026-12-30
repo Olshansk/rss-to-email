@@ -161,3 +161,14 @@ Coding agents can follow the [repo-local setup guide](.agents/skills/rss-to-emai
 </details>
 
 [MIT License](LICENSE)
+
+## Optional Hacker News summaries
+
+The personal Hacker News digest still selects up to 30 unseen stories from [official RSS](https://news.ycombinator.com/rss). The optional step runs after selection. Each card keeps its original and comments links. Forks using the ordinary `feeds.yaml` sender are unaffected.
+
+[GitHub Models retired](https://docs.github.com/en/github-models) on July 30, 2026. There is no remaining inference quota or supported `models: read` setup for that API. [Copilot CLI](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/copilot-cli-in-github-actions) can use the Actions token but bills the owner's seat. Instead, the job can run [Qwen2.5 1.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) (Apache 2.0) via [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) on a [standard public Linux runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). This requires roughly 1.1 GB of weights per enabled run and no paid inference, model token or additional workflow permissions. The startup script verifies both downloads by SHA-256.
+
+- **Default** — Off. After reviewing a preview, the owner can set the Actions variable `HN_SUMMARIES=local` to enable it for scheduled HN only. Remove it to disable. No cron changes.
+- **Preview** — On an ephemeral Ubuntu x64 machine run `bash scripts/start-hn-model.sh` then `HN_SUMMARIES=local make preview-feed FEED=hacker-news`. The server listens on loopback port 18081 for the job lifetime. Use `HN_SUMMARIES=unavailable make preview-feed` to inspect fallbacks without a model. Neither preview sends or changes history.
+- **Sources** — One public IPv4 HTTP(S) URL at a time, standard ports only. Each hop pins a checked address. Up to three redirects, 2 MB per page, 9 seconds per source. Beautiful Soup reads static HTML, including video descriptions where present. Plain text and the first three pages of text PDFs (when `pdftotext` is installed) are supported. HN submissions use the original post body only. No login, audio transcription or browser automation.
+- **Limits** — Only the first 2,300 extracted characters enter the local model as untrusted data. No tools or delivery credentials enter the prompt. One attempt per distinct URL per batch, 23-second model timeout, no retries or persistent cache. New work stops after 450 seconds. Missing or insufficient text, setup errors, timeouts and rejected responses display “Summary unavailable”. AI summaries may miss context or contain mistakes. Check the source before relying on them.
