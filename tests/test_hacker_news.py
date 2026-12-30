@@ -151,3 +151,9 @@ def test_reject_invented_figures_and_dropped_qualifiers():
     assert not hn.preserves_evidence(text, "The person was responsible. Investigators reported 24 incidents.")
     assert not hn.preserves_evidence(text, "A likely suspect was identified. There were 42 incidents.")
     assert hn.preserves_evidence(text, "A likely suspect was identified. There were 24 incidents.")
+
+
+def test_reject_fabricated_quoted_titles():
+    source = "The reader recommends “Mountain Trails”. They want more books about the outdoors."
+    assert hn.preserves_evidence(source, 'The reader recommends "Mountain Trails". They ask for suggestions.')
+    assert not hn.preserves_evidence(source, 'They recommend “Mountain Trails” and "Books About Hiking".')

@@ -42,6 +42,14 @@ def preserves_evidence(text: str, result: str) -> bool:
 
     This is a narrow guard, not a factual correctness test.
     """
+
+    # Quoted titles or statements should be verbatim, allowing typography differences.
+    def normalize(value: str) -> str:
+        return " ".join(re.findall(r"\w+", value.casefold()))
+
+    source = normalize(text)
+    if any(normalize(quote) not in source for quote in re.findall(r'["“]([^"”]+)["”]', result)):
+        return False
     numbers = r"\d+(?:[.,]\d+)*%?"
     if set(re.findall(numbers, result)) - set(re.findall(numbers, text)):
         return False
