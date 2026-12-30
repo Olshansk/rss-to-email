@@ -1,4 +1,4 @@
-name: Personal RSS sandbox digest
+name: Personal RSS digests
 
 on:
   schedule:
@@ -51,8 +51,8 @@ jobs:
           RSS_SIMON_TRIAL_START: ${{ vars.RSS_SIMON_TRIAL_START }}
           RESEND_TEST_RECIPIENT: ${{ vars.RESEND_TEST_RECIPIENT }}
           RESEND_TEST_API_KEY: ${{ secrets.RESEND_TEST_API_KEY }}
-        run: uv run python -m rss_to_email.simon_trial
-      - name: Save trial-only state
+        run: uv run python -m rss_to_email.personal
+      - name: Save digest state
         run: |
           if [ -z "$(git status --porcelain -- "$STATE_FILE")" ]; then
             exit 0
@@ -60,14 +60,14 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git add "$STATE_FILE"
-          git commit -m "Update $RSS_DIGEST trial state"
+          git commit -m "Update $RSS_DIGEST digest state"
           git pull --rebase
           git push
-      - name: Preserve trial state if persistence fails
+      - name: Preserve digest state if persistence fails
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.digest }}-trial-state-${{ github.run_id }}
+          name: ${{ matrix.digest }}-digest-state-${{ github.run_id }}
           path: ${{ env.STATE_FILE }}
           if-no-files-found: ignore
           retention-days: 7

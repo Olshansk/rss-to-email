@@ -70,7 +70,9 @@ In [`feeds.yaml`](feeds.yaml), use `digest.mode: digest` for one message per bat
 
 With one new post, a digest still goes out on schedule. With no new posts, neither mode sends an email. Poll often enough that posts stay in the feed between runs. A post that disappears before the next check can be missed, and edits to a previously sent ID won't trigger another email.
 
-The [personal digest workflow](.github/workflows/simon-sandbox.yml) runs only in the original repository. It skips empty batches and tracks its own history in `state/*-trial.json`. Forks can ignore those files. To follow any of these feeds in your copy, add its URL to `feeds.yaml`.
+The [personal digest workflow](.github/workflows/personal-digests.yml) runs only in the original repository. It skips empty batches and tracks its own history in `state/*-trial.json`. Forks can ignore those files. To follow any of these feeds in your copy, add its URL to `feeds.yaml`.
+
+Run `make preview-feed FEED=hacker-news` (or `simon`, `openai`, `vitalik`) to inspect up to 30 recent items in `preview.html`. This ignores history and date cutoffs without sending or updating state.
 
 | Pacific time | Digest |
 | --- | --- |

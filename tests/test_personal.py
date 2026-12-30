@@ -2,10 +2,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from rss_to_email.feeds.base import DAILY_START
+from rss_to_email.feeds.hacker_news import HACKER_NEWS_FEED
+from rss_to_email.feeds.simon import SIMON_FEED
 from rss_to_email.models import FeedItem
+from rss_to_email.personal import STATE_DIR, run
 from rss_to_email.seen_items_store import load_seen_ids
-from rss_to_email.simon_trial import DAILY_START, HACKER_NEWS_FEED, STATE_PATH, run
-from rss_to_email.smoke import SIMON_FEED
 
 
 @pytest.fixture
@@ -43,11 +45,11 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
     saved = {"seen"}
 
     def load(path):
-        assert path == STATE_PATH
+        assert path == STATE_DIR / "simon-trial.json"
         return saved.copy()
 
     def save(ids, path):
-        assert path == STATE_PATH
+        assert path == STATE_DIR / "simon-trial.json"
         saved.update(ids)
 
     def send(payload, options):
@@ -55,10 +57,10 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
         assert options["idempotency_key"].startswith("rss-simon-trial/")
         return {"id": "test-delivery"}
 
-    monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", fetch)
-    monkeypatch.setattr("rss_to_email.simon_trial.load_seen_ids", load)
-    monkeypatch.setattr("rss_to_email.simon_trial.save_seen_ids", save)
-    monkeypatch.setattr("rss_to_email.simon_trial.resend.Emails.send", send)
+    monkeypatch.setattr("rss_to_email.personal.fetch_feed", fetch)
+    monkeypatch.setattr("rss_to_email.personal.load_seen_ids", load)
+    monkeypatch.setattr("rss_to_email.personal.save_seen_ids", save)
+    monkeypatch.setattr("rss_to_email.email_sender.resend.Emails.send", send)
     run()
     run()
 
@@ -80,14 +82,14 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
 @pytest.mark.parametrize("digest", ["simon", "openai", "vitalik"])
 def test_empty_feed_fails_instead_of_reporting_no_new_posts(sandbox_env, monkeypatch, digest):
     monkeypatch.setenv("RSS_DIGEST", digest)
-    monkeypatch.setattr("rss_to_email.simon_trial.load_seen_ids", lambda path: set())
-    monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", lambda feed: [])
+    monkeypatch.setattr("rss_to_email.personal.load_seen_ids", lambda path: set())
+    monkeypatch.setattr("rss_to_email.personal.fetch_feed", lambda feed: [])
     with pytest.raises(ValueError, match="no entries"):
         run()
 
 
 def test_daily_digests_are_independent_and_skip_archives(sandbox_env, monkeypatch, tmp_path):
-    monkeypatch.setattr("rss_to_email.simon_trial.STATE_PATH", tmp_path / "simon-trial.json")
+    monkeypatch.setattr("rss_to_email.personal.STATE_DIR", tmp_path)
     sent = []
 
     def fetch(feed):
@@ -107,8 +109,8 @@ def test_daily_digests_are_independent_and_skip_archives(sandbox_env, monkeypatc
         sent.append((payload, options["idempotency_key"]))
         return {"id": "fixture-only"}
 
-    monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", fetch)
-    monkeypatch.setattr("rss_to_email.simon_trial.resend.Emails.send", send)
+    monkeypatch.setattr("rss_to_email.personal.fetch_feed", fetch)
+    monkeypatch.setattr("rss_to_email.email_sender.resend.Emails.send", send)
     for digest, label in (("openai", "OpenAI"), ("vitalik", "Vitalik Buterin")):
         monkeypatch.setenv("RSS_DIGEST", digest)
         run()
@@ -125,7 +127,7 @@ def test_daily_digests_are_independent_and_skip_archives(sandbox_env, monkeypatc
 
 
 def test_evening_digests_send_separate_emails_and_keep_separate_state(sandbox_env, monkeypatch, tmp_path):
-    monkeypatch.setattr("rss_to_email.simon_trial.STATE_PATH", tmp_path / "simon-trial.json")
+    monkeypatch.setattr("rss_to_email.personal.STATE_DIR", tmp_path)
 
     def fetch(feed):
         assert str(feed.url) in {SIMON_FEED, HACKER_NEWS_FEED}
@@ -148,8 +150,8 @@ def test_evening_digests_send_separate_emails_and_keep_separate_state(sandbox_en
         sent.append(payload)
         return {"id": "fixture-only"}
 
-    monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", fetch)
-    monkeypatch.setattr("rss_to_email.simon_trial.resend.Emails.send", send)
+    monkeypatch.setattr("rss_to_email.personal.fetch_feed", fetch)
+    monkeypatch.setattr("rss_to_email.email_sender.resend.Emails.send", send)
     for digest in ("simon", "hacker-news"):
         monkeypatch.setenv("RSS_DIGEST", digest)
         run()
@@ -181,6 +183,25 @@ def test_sandbox_rejects_unsafe_or_missing_input_before_fetching(sandbox_env, mo
         raise AssertionError("Feed should not be fetched with unsafe configuration")
 
     monkeypatch.setenv(name, value)
-    monkeypatch.setattr("rss_to_email.simon_trial.fetch_feed", fail_fetch)
+    monkeypatch.setattr("rss_to_email.personal.fetch_feed", fail_fetch)
     with pytest.raises(ValueError):
         run()
+
+
+@pytest.mark.parametrize("result", [{}, None])
+def test_no_state_without_acceptance(sandbox_env, monkeypatch, tmp_path, result):
+    monkeypatch.setattr("rss_to_email.personal.STATE_DIR", tmp_path)
+    item = FeedItem(
+        id="1", title="Test", url=SIMON_FEED, published=datetime.now(UTC), feed_title="Simon", feed_url=SIMON_FEED
+    )
+    monkeypatch.setattr("rss_to_email.personal.fetch_feed", lambda feed: [item])
+
+    def send(*args):
+        if result is None:
+            raise TimeoutError
+        return result
+
+    monkeypatch.setattr("rss_to_email.email_sender.resend.Emails.send", send)
+    with pytest.raises(RuntimeError, match="provider activity"):
+        run()
+    assert not list(tmp_path.iterdir())

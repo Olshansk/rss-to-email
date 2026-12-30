@@ -120,7 +120,7 @@ def test_minimal_legend_matches_card_order_and_is_not_a_card() -> None:
     assert "data-digest-legend" not in render_digest(items[:1], "minimal")
 
 
-def test_simon_trial_preserves_only_known_safe_image_sources() -> None:
+def test_simon_digest_preserves_only_known_safe_image_sources() -> None:
     from rss_to_email.html_renderer import render_feed_summary
 
     poster = "https://static.simonwillison.net/static/2026/poster.webp"

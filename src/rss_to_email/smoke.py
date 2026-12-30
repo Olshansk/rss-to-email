@@ -11,9 +11,8 @@ import resend
 from rss_to_email.config import EmailConfig, FeedConfig
 from rss_to_email.digest_builder import select_new_items
 from rss_to_email.feed_reader import fetch_feed
+from rss_to_email.feeds.simon import SIMON_FEED
 from rss_to_email.html_renderer import render_digest
-
-SIMON_FEED = "https://simonwillison.net/atom/everything/"
 
 ARTICLE = "Synthetic RSS-to-email smoke test item"
 FIXTURE = (

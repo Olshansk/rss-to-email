@@ -108,7 +108,7 @@ def render_digest(
         template_dir: Directory containing HTML templates.
         generated_at: Optional fixed rendering time for a deterministic fixture.
         heading: Optional subject to display as the email heading.
-        simon_images: Allow known image hosts for the opt-in Simon trial.
+        simon_images: Allow known image hosts for the Simon digest.
         digest_config: Optional settings for presentation of the default template.
 
     Returns:
