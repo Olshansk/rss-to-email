@@ -47,3 +47,8 @@ preview: ## Fetch feeds and write preview.html without sending or changing state
 .PHONY: preview-usage
 preview-usage: ## Render the Resend report with offline sample numbers
 	uv run python -m rss_to_email.usage_report --preview usage-preview.html
+
+FEED ?= hacker-news
+.PHONY: preview-feed
+preview-feed: ## Preview personal feed (FEED=hacker-news, simon, openai, vitalik)
+	uv run python -m rss_to_email.personal --preview "$(FEED)"

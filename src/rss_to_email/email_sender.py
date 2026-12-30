@@ -39,3 +39,22 @@ def send_digest(email: EmailConfig, html: str, subject: str) -> Any:
             "html": html,
         }
     )
+
+
+def send_personal(email: EmailConfig, key: str, subject: str, html: str, idempotency_key: str) -> None:
+    """Require provider acceptance before the caller advances seen state."""
+    resend.api_key = key
+    try:
+        response = resend.Emails.send(
+            {
+                "from": f"RSS-to-Email <{email.from_email}>",
+                "to": [email.to],
+                "subject": subject,
+                "html": html,
+            },
+            {"idempotency_key": idempotency_key},
+        )
+    except Exception:
+        raise RuntimeError("Resend did not confirm acceptance; check provider activity before retrying") from None
+    if not response.get("id"):
+        raise RuntimeError("Resend returned no email ID; check provider activity before retrying")
