@@ -144,3 +144,10 @@ def test_public_html_and_size_limit(monkeypatch):
     response.read.assert_called_once_with(article.MAX_BYTES + 1, decode_content=False)
     response.read.return_value = b"x" * (article.MAX_BYTES + 1)
     assert article.read_article("https://example.org") == ""
+
+
+def test_reject_invented_figures_and_dropped_qualifiers():
+    text = "The analyst identified a likely suspect. Investigators reported 24 incidents."
+    assert not hn.preserves_evidence(text, "The person was responsible. Investigators reported 24 incidents.")
+    assert not hn.preserves_evidence(text, "A likely suspect was identified. There were 42 incidents.")
+    assert hn.preserves_evidence(text, "A likely suspect was identified. There were 24 incidents.")
