@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-30T14:08:37.327796+00:00",
+  "last_updated": "2027-01-01T02:04:09.465760+00:00",
   "seen_ids": [
     "https://simonwillison.net/2026/Dec/1/at-protocol-spaces/",
     "https://simonwillison.net/2026/Dec/1/datasette-2/",
@@ -73,6 +73,8 @@
     "https://simonwillison.net/2026/Dec/30/amos-wenger/",
     "https://simonwillison.net/2026/Dec/30/helen-toner/",
     "https://simonwillison.net/2026/Dec/30/jarvis/",
+    "https://simonwillison.net/2026/Dec/31/grok-5-river-1/",
+    "https://simonwillison.net/2026/Dec/31/unkernel/",
     "https://simonwillison.net/2026/Dec/4/datasette-lite/",
     "https://simonwillison.net/2026/Dec/4/november/",
     "https://simonwillison.net/2026/Dec/4/talk-python/",
@@ -98,6 +100,7 @@
     "https://simonwillison.net/2026/Nov/28/code-driven-ai-illustrations/",
     "https://simonwillison.net/2026/Nov/29/lennys-podcast/",
     "https://simonwillison.net/2026/Nov/29/sqlite-utils/",
-    "https://simonwillison.net/2026/Nov/30/week-progress/"
+    "https://simonwillison.net/2026/Nov/30/week-progress/",
+    "https://simonwillison.net/2027/Jan/1/ben-collins/"
   ]
 }
