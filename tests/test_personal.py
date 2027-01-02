@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from rss_to_email.feeds.base import DAILY_START
+from rss_to_email.feeds.drew import DREW_CUTOVER, DREW_FEED
 from rss_to_email.feeds.hacker_news import HACKER_NEWS_FEED
 from rss_to_email.feeds.simon import SIMON_FEED
 from rss_to_email.models import FeedItem
@@ -79,7 +80,7 @@ def test_sandbox_sends_only_one_message_without_old_or_seen_items(sandbox_env, m
     assert saved == ({"seen", "new", "also-new"} if multiple else {"seen", "new"})
 
 
-@pytest.mark.parametrize("digest", ["simon", "openai", "vitalik"])
+@pytest.mark.parametrize("digest", ["simon", "drew", "openai", "vitalik"])
 def test_empty_feed_fails_instead_of_reporting_no_new_posts(sandbox_env, monkeypatch, digest):
     monkeypatch.setenv("RSS_DIGEST", digest)
     monkeypatch.setattr("rss_to_email.personal.load_seen_ids", lambda path: set())
@@ -205,3 +206,49 @@ def test_no_state_without_acceptance(sandbox_env, monkeypatch, tmp_path, result)
     with pytest.raises(RuntimeError, match="provider activity"):
         run()
     assert not list(tmp_path.iterdir())
+
+
+def test_drew_migration_skips_blogtrottr_posts_and_sends_next_post_once(sandbox_env, monkeypatch, tmp_path):
+    monkeypatch.setenv("RSS_DIGEST", "drew")
+    monkeypatch.setattr("rss_to_email.personal.STATE_DIR", tmp_path)
+
+    def item(item_id, published):
+        return FeedItem(
+            id=item_id,
+            title=item_id,
+            url=f"https://www.dbreunig.com/{item_id}.html",
+            published=published,
+            feed_title="Drew Breunig",
+            feed_url=DREW_FEED,
+        )
+
+    archive = item("archive", DREW_CUTOVER - timedelta(days=3))
+    delivered = item("the-year-coding-became-content", DREW_CUTOVER)
+    new = item("new-post", DREW_CUTOVER + timedelta(days=1))
+    entries = [archive, delivered]
+    sent = []
+
+    def fetch(feed):
+        assert str(feed.url) == DREW_FEED
+        return entries
+
+    def send(payload, options):
+        assert options["idempotency_key"].startswith("rss-drew-trial/")
+        sent.append(payload)
+        return {"id": "fixture-only"}
+
+    monkeypatch.setattr("rss_to_email.personal.fetch_feed", fetch)
+    monkeypatch.setattr("rss_to_email.email_sender.resend.Emails.send", send)
+    run()
+    assert sent == []
+    assert not list(tmp_path.iterdir())
+
+    entries.append(new)
+    run()
+    run()
+    assert len(sent) == 1
+    assert sent[0]["subject"] == "Drew Breunig digest: 1 new post"
+    assert "new-post" in sent[0]["html"]
+    assert "the-year-coding-became-content" not in sent[0]["html"]
+    assert "archive" not in sent[0]["html"]
+    assert load_seen_ids(tmp_path / "drew-trial.json") == {"new-post"}
