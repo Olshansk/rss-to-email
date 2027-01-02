@@ -54,6 +54,9 @@
                 <a href="{{ item.url }}" style="color:#0969da;text-decoration:none;">{{ item.title }}</a>
               </h{{ 1 if items|length == 1 else 2 }}>
               <p data-post-meta style="margin:0 0 {{ 14 if item.summary else 0 }}px;color:#3c4650;font-size:14px;line-height:1.4;font-weight:600;"><time datetime="{{ item.published.isoformat() }}">{{ item.published_time_display if presentation.show_publish_time else item.published_display }}</time> · {{ item.feed_title }}{% if items_by_category|length > 1 %} · {{ category }}{% endif %}</p>
+              {% if item.article_summary is not none %}
+                <p data-article-summary style="margin:0 0 12px;line-height:1.5;">{% if item.article_summary %}<strong>AI summary</strong> · {{ item.article_summary }}{% else %}Summary unavailable{% endif %}</p>
+              {% endif %}
               {% if item.summary %}
                 <div class="post-body" style="margin:0;color:#24292f;font-size:16px;line-height:1.5;overflow-wrap:anywhere;">{{ item.summary|feed_summary(item.summary_is_html) }}</div>
               {% endif %}

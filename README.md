@@ -161,3 +161,37 @@ Coding agents can follow the [repo-local setup guide](.agents/skills/rss-to-emai
 </details>
 
 [MIT License](LICENSE)
+
+## Optional Hacker News summaries
+
+The personal Hacker News digest still selects up to 30 unseen stories from [official RSS](https://news.ycombinator.com/rss). The optional step runs after selection. Each card keeps its original and comments links. Forks using the ordinary `feeds.yaml` sender are unaffected.
+
+**Off by default.** Run `HN_SUMMARIES=sources make preview-feed FEED=hacker-news` to exercise source extraction without inference, email, or state changes. This mode intentionally shows “Summary unavailable” on every card. PR checks use it without secrets. Ordinary previews skip extraction.
+
+For scheduled inference, the owner must separately configure the Actions secret `OPENROUTER_API_KEY` and variable `HN_SUMMARIES=openrouter`. Use a dedicated key with a small monthly limit. Removing the variable disables inference. Never add keys to repository files. The only data sent to OpenRouter is the fixed [prompt](src/rss_to_email/feeds/hacker_news.py) and an untrusted public excerpt.
+
+### Sources and limits
+
+- The reader pins public IPv4 addresses on each hop, permits standard HTTP(S) ports, follows up to three redirects, and limits each source to 2 MB and nine seconds. It uses the official HN item API for self-post bodies, without replies.
+- [MarkItDown](https://github.com/microsoft/markitdown) converts the downloaded HTML, plain text or text PDF stream in an isolated worker. The HTML sanitizer removes scripts and navigation. The converter can still include unrelated text, so obvious menu, reply and access-wall pages are rejected. No OCR, paid scraping, browser or separate PDF executable. Only the first 10,000 characters (12,000 UTF-8 bytes maximum) enter the prompt.
+- [DeepSeek V4.1 Flash 1214](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214) receives one request per distinct usable URL, at most 30 per batch. Reasoning is disabled, output is capped at 160 tokens per story, and no retries or alternative providers are requested. Calls time out after 23 seconds. New source work stops after 450 seconds.
+- [Routing price ceilings](https://openrouter.ai/docs/guides/routing/provider-selection#max-price) are $0.30 per million input tokens, $1.20 per million output tokens and zero per-request fee. For 90,000 input and 4,800 output tokens the ceiling is $0.03276. This example depends on actual token counts. Check usage logs for billed costs.
+- Missing sources, missing keys, request failures, truncation, unsupported numbers, suspect quotations and some lost qualifiers trigger an explicit fallback. The checks cannot guarantee accuracy. Follow the original link to verify claims.
+
+### No-send benchmark
+
+Save the original 30-story public HTML preview as `original.html` outside the checkout.
+Run `uv run python -m rss_to_email.benchmark ../original.html` to fetch the first story
+without inference. This ignores any scheduled mode, refreshes public sources and writes
+only `preview.html`. The archived links and order are fixed, but article bodies can change.
+
+With a securely injected key and explicit spending approval, add `--live` for one canary.
+Inspect the resulting prose against its source before adding `--full` to replay all 30.
+The full run includes the canary again. Neither mode sends mail or updates state.
+
+Match diagnostic positions to the archive. HTTP status, returned model, finish reason,
+token usage and USD cost are reported when available. Missing cost is unknown, not zero.
+The mechanical gate accepts 2–5 sentences subject to format and evidence checks.
+An editorial candidate must also have exactly two sentences and fewer than 75 words.
+Sentence splitting uses terminal punctuation and whitespace, so abbreviations can skew
+the count. Human review still determines factual accuracy and editorial acceptance.

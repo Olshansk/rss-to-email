@@ -20,3 +20,42 @@ jobs:
       - uses: astral-sh/setup-uv@v8.0.0
       - run: uv sync --locked
       - run: make check
+
+  hn-preview:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.repository == 'Olshansk/rss-to-email' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'feat/hn-summaries'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v8.0.0
+        with:
+          enable-cache: false
+      - run: uv sync --locked
+      - name: Preview public sources without credentials, inference or email
+        env:
+          HN_SUMMARIES: sources
+        run: |
+          make preview-feed FEED=hacker-news
+          test -z "$(git status --porcelain -- state)"
+          cards=$(grep -c 'data-post-card' preview.html)
+          test "$cards" -gt 0
+          test "$cards" -le 30
+          test "$(grep -c 'Summary unavailable' preview.html)" -eq "$cards"
+          test "$(grep -c '>Comments</a>' preview.html)" -eq "$cards"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hn-preview
+          path: preview.html
+          retention-days: 3
+          if-no-files-found: error
