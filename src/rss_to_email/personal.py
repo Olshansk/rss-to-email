@@ -61,16 +61,18 @@ def run() -> None:
     """Send at most one digest of unseen posts to the sandbox recipient.
 
     How:
-    1. Verify the scheduled run and the single sandbox recipient.
+    1. Verify a scheduled run or manual HN-only run and the single sandbox recipient.
     2. Load only this digest's state and select its unseen posts.
     3. Send one digest and save the IDs only after Resend acknowledges it.
     """
+    digest = os.environ.get("RSS_DIGEST", "simon")
+    event = os.environ.get("GITHUB_EVENT_NAME")
     if (
         os.environ.get("GITHUB_ACTIONS") != "true"
-        or os.environ.get("GITHUB_EVENT_NAME") != "schedule"
+        or not (event == "schedule" or (event == "workflow_dispatch" and digest == "hacker-news"))
         or os.environ.get("GITHUB_RUN_ATTEMPT") != "1"
     ):
-        raise ValueError("Personal delivery only sends on the first attempt of a scheduled GitHub Actions run")
+        raise ValueError("Personal delivery only sends on the first attempt of a scheduled or manual HN-only run")
     try:
         start = datetime.fromisoformat(os.environ.get("RSS_SIMON_TRIAL_START", ""))
         if start.utcoffset() is None or start > datetime.now(UTC):
@@ -84,7 +86,6 @@ def run() -> None:
     if not key:
         raise ValueError("Configure RESEND_TEST_API_KEY before enabling personal delivery")
 
-    digest = os.environ.get("RSS_DIGEST", "simon")
     if digest not in SOURCES:
         raise ValueError("Unknown personal digest")
     state_path = STATE_DIR / f"{digest}-trial.json"
