@@ -208,6 +208,69 @@ def test_no_state_without_acceptance(sandbox_env, monkeypatch, tmp_path, result)
     assert not list(tmp_path.iterdir())
 
 
+def test_manual_hn_digest_uses_production_state_and_deduplicates(sandbox_env, monkeypatch, tmp_path):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("RSS_DIGEST", "hacker-news")
+    monkeypatch.setattr("rss_to_email.personal.STATE_DIR", tmp_path)
+
+    def item(item_id):
+        return FeedItem(
+            id=item_id,
+            title=item_id,
+            url=f"https://example.org/{item_id}",
+            published=datetime(2026, 12, 20, tzinfo=UTC),
+            feed_title="Hacker News",
+            feed_url=HACKER_NEWS_FEED,
+        )
+
+    seen_path = tmp_path / "hacker-news-trial.json"
+    from rss_to_email.seen_items_store import save_seen_ids
+
+    save_seen_ids({"already-sent"}, seen_path)
+    entries = [item("already-sent"), item("new")]
+    sent = []
+
+    def fetch(feed):
+        assert str(feed.url) == HACKER_NEWS_FEED
+        return entries
+
+    def send(payload, options):
+        sent.append(payload)
+        assert options["idempotency_key"].startswith("rss-hacker-news-trial/")
+        return {"id": "mock-delivery"}
+
+    monkeypatch.setattr("rss_to_email.personal.fetch_feed", fetch)
+    monkeypatch.setattr("rss_to_email.email_sender.resend.Emails.send", send)
+    run()
+    run()
+
+    assert len(sent) == 1
+    assert sent[0]["subject"] == "Hacker News digest: 1 new post"
+    assert "already-sent" not in sent[0]["html"]
+    assert load_seen_ids(seen_path) == {"already-sent", "new"}
+
+
+@pytest.mark.parametrize("digest", ["simon", "drew", "openai", "vitalik"])
+def test_manual_delivery_rejects_non_hn_digest(sandbox_env, monkeypatch, digest):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("RSS_DIGEST", digest)
+
+    def fail_fetch(_):
+        raise AssertionError("Manual delivery must not fetch another digest")
+
+    monkeypatch.setattr("rss_to_email.personal.fetch_feed", fail_fetch)
+    with pytest.raises(ValueError, match="manual HN-only"):
+        run()
+
+
+def test_manual_hn_delivery_rejects_rerun(sandbox_env, monkeypatch):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    monkeypatch.setenv("RSS_DIGEST", "hacker-news")
+    with pytest.raises(ValueError, match="first attempt"):
+        run()
+
+
 def test_drew_migration_skips_blogtrottr_posts_and_sends_next_post_once(sandbox_env, monkeypatch, tmp_path):
     monkeypatch.setenv("RSS_DIGEST", "drew")
     monkeypatch.setattr("rss_to_email.personal.STATE_DIR", tmp_path)
