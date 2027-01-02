@@ -195,3 +195,23 @@ The mechanical gate accepts 2–5 sentences subject to format and evidence check
 An editorial candidate must also have exactly two sentences and fewer than 75 words.
 Sentence splitting uses terminal punctuation and whitespace, so abbreviations can skew
 the count. Human review still determines factual accuracy and editorial acceptance.
+
+### Reading HN diagnostics
+
+Run `HN_SUMMARIES=sources make preview-feed FEED=hacker-news` to inspect public
+source coverage without a key, inference, mail or state updates. Match each
+`HN diagnostic` JSON record to its one-based card position. The final `HN totals`
+record counts every position once by stage and reason. Cached items count as
+skipped work, even when they display a previously accepted summary.
+
+- **Source** covers destination restrictions, DNS, network and HTTP failures,
+  size and encoding limits, unsupported types, conversion errors, access-wall
+  markers, noisy excerpts and empty or short text. A marker is a heuristic.
+- **Provider** covers request errors, 429 rate limits, timeouts, unexpected models,
+  malformed responses and finish reasons such as truncation.
+- **Quality** distinguishes abstentions and format failures from evidence checks
+  for dates, quotations, numbers and uncertainty. These checks cannot prove accuracy.
+- **Success** distinguishes extraction alone from accepted summaries. **Skipped**
+  covers cache hits, missing configuration and exhausted budgets.
+
+Diagnostics omit URLs, article prose, model prose, credentials and error bodies.

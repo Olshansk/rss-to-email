@@ -11,9 +11,15 @@ from urllib.parse import urljoin, urlsplit
 import nh3
 import urllib3
 
+from .diagnostics import SourceCode
+
 MAX_BYTES = 2_000_000
 MAX_CHARS = 10000
 HN = "news.ycombinator.com"
+
+
+class SourceError(ValueError):
+    """Carry a fixed code across the worker boundary, never a URL or error body."""
 
 
 def public_pool(url: str):
@@ -21,14 +27,14 @@ def public_pool(url: str):
     host = parts.hostname
     port = {"http": 80, "https": 443}.get(parts.scheme)
     if not host or not port or parts.username is not None or parts.port not in (None, port):
-        raise ValueError("Unsupported destination")
+        raise SourceError(SourceCode.DESTINATION)
     if not host.isascii() or any(c in host for c in "%\\ \t\r\n"):
-        raise ValueError("Invalid hostname")
+        raise SourceError(SourceCode.DESTINATION)
     # Pin the connection to a vetted IPv4 address, retaining Host, SNI and TLS verification.
     addresses = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
     ip = ipaddress.IPv4Address(addresses[0][4][0])
     if str(ip) == "168.63.129.16" or not ip.is_global or ip.is_multicast or ip in ipaddress.ip_network("192.0.0.0/24"):
-        raise ValueError("Non-public address")
+        raise SourceError(SourceCode.DESTINATION)
     if parts.scheme == "https":
         return urllib3.HTTPSConnectionPool(str(ip), server_hostname=host, assert_hostname=host)
     return urllib3.HTTPConnectionPool(str(ip))
@@ -42,7 +48,7 @@ def extract(data: bytes, mime: str, discussion: bool = False) -> str:
     if discussion:
         post = json.loads(data)
         if not post or post.get("type") != "story" or post.get("dead") or post.get("deleted"):
-            return ""
+            raise SourceError(SourceCode.EMPTY)
         data = (post.get("text") or "").encode()
         mime = "text/html"
     if mime in {"text/html", "application/xhtml+xml"}:
@@ -71,7 +77,7 @@ def extract(data: bytes, mime: str, discussion: bool = False) -> str:
     elif mime == "text/plain":
         converter, extension = PlainTextConverter(), ".txt"
     else:
-        return ""
+        raise SourceError(SourceCode.UNSUPPORTED)
     engine = MarkItDown(enable_builtins=False, enable_plugins=False)
     engine.register_converter(converter)
     document = engine.convert_stream(
@@ -98,16 +104,14 @@ def extract(data: bytes, mime: str, discussion: bool = False) -> str:
             "checking your browser",
         )
     ):
-        return ""
+        raise SourceError(SourceCode.ACCESS_MARKER)
     excerpt = text[:MAX_CHARS]
     # MarkItDown converts whole pages. Abstain when obvious site chrome or replies survive.
     if re.search(r"## Navigation Menu|#+ (?:Comments|Leave a Reply|\d+ thoughts on)\b", excerpt, re.I):
-        return ""
-    return excerpt if len(excerpt) >= 250 else ""
-
-
-class SourceError(Exception):
-    """Fixed worker exit code. Do not propagate exception text or URLs."""
+        raise SourceError(SourceCode.NOISY)
+    if len(excerpt) < 250:
+        raise SourceError(SourceCode.TOO_SHORT if excerpt else SourceCode.EMPTY)
+    return excerpt
 
 
 def read_article(url: str) -> str:
@@ -117,12 +121,12 @@ def read_article(url: str) -> str:
     if discussion:
         match = re.fullmatch(r"id=([0-9]+)", original.query)
         if original.path != "/item" or not match:
-            return ""
+            raise SourceError(SourceCode.DESTINATION)
         url = f"https://hacker-news.firebaseio.com/v0/item/{match[1]}.json"
     for _ in range(4):
         parts = urlsplit(url)
         if parts.hostname == HN or (discussion and parts.hostname != "hacker-news.firebaseio.com"):
-            return ""
+            raise SourceError(SourceCode.REDIRECT)
         with public_pool(url) as pool:
             response = pool.urlopen(
                 "GET",
@@ -141,19 +145,25 @@ def read_article(url: str) -> str:
                 if response.get_redirect_location():
                     url = urljoin(url, response.headers["Location"])
                     continue
+                if response.status in (401, 403, 451):
+                    raise SourceError(SourceCode.DENIED)
+                if response.status == 429:
+                    raise SourceError(SourceCode.RATE_LIMITED)
                 if response.status != 200:
-                    raise SourceError(20)
+                    raise SourceError(SourceCode.HTTP)
                 if response.headers.get("Content-Encoding", "identity") != "identity":
-                    raise SourceError(22)
+                    raise SourceError(SourceCode.ENCODING)
                 data = response.read(MAX_BYTES + 1, decode_content=False)
                 if len(data) > MAX_BYTES:
-                    raise SourceError(21)
+                    raise SourceError(SourceCode.OVERSIZED)
                 mime = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
                 try:
                     return extract(data, mime, discussion)
+                except SourceError:
+                    raise
                 except Exception as error:
-                    raise SourceError(23) from error
-    raise SourceError(24)
+                    raise SourceError(SourceCode.CONVERSION) from error
+    raise SourceError(SourceCode.REDIRECT)
 
 
 if __name__ == "__main__":
@@ -167,3 +177,9 @@ if __name__ == "__main__":
         print(read_article(sys.stdin.read()))
     except SourceError as error:
         sys.exit(error.args[0])
+    except socket.gaierror:
+        sys.exit(SourceCode.DNS)
+    except (TimeoutError, urllib3.exceptions.TimeoutError):
+        sys.exit(SourceCode.TIMEOUT)
+    except (OSError, urllib3.exceptions.HTTPError):
+        sys.exit(SourceCode.NETWORK)
