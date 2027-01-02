@@ -316,3 +316,34 @@ def test_archive_replay(tmp_path, monkeypatch):
     infer.assert_called_once()
     assert not (tmp_path / "state").exists()
     assert [x.url for x in benchmark.stories(archive.read_text())] == [x.url for x in items]
+
+
+@pytest.mark.parametrize("heading", ["Comments", "Leave a Reply", "38 thoughts on this post"])
+def test_keep_article_before_replies(heading):
+    page = f"<h1>Report</h1><p>{TEXT * 4}</p><h2>{heading}</h2><p>Reader speculation</p>"
+    excerpt = article.extract(page.encode(), "text/html")
+    assert TEXT in excerpt and "Reader speculation" not in excerpt
+
+
+def test_repository_markdown_boundary():
+    menu = "<h2>Navigation Menu</h2><h2>Repository navigation</h2><p>History</p>"
+    assert not article.extract((menu + TEXT * 5).encode(), "text/html")
+    page = menu + f"<h2>Repository files navigation</h2><h1>Library</h1><p>{TEXT * 5}</p>"
+    excerpt = article.extract(page.encode(), "text/html")
+    assert TEXT in excerpt and "History" not in excerpt
+
+
+def test_distinguish_event_and_reporting_dates():
+    source = "On December 24 and 25, 2026, Example experienced an outage. Example disclosed on December 29, 2026 that service had resumed."
+    assert not hn.preserves_evidence(source, "On December 24 and 25, 2026, Example reported an outage.")
+    assert not hn.preserves_evidence(source, "Example announced on December 24 and 25, 2026 that service had resumed.")
+    assert hn.preserves_evidence(source, "Example disclosed on December 29, 2026 that service had resumed.")
+    assert hn.preserves_evidence(source, "Example reported an outage that happened on December 24 and 25, 2026.")
+
+
+def test_bros_abbreviation_in_title():
+    text = "The new Bros. video shows the technique. The timing was verified independently."
+    report = {}
+    body = {"model": hn.MODEL, "choices": [{"finish_reason": "stop", "message": {"content": text}}]}
+    assert hn.assess(body, text, report) == text
+    assert report["sentences"] == 2 and report["editorial_candidate"]

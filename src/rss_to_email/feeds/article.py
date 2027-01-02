@@ -77,7 +77,15 @@ def extract(data: bytes, mime: str, discussion: bool = False) -> str:
     document = engine.convert_stream(
         io.BytesIO(data), stream_info=StreamInfo(mimetype=mime, extension=extension, charset="utf-8")
     )
-    text = " ".join(document.text_content.split())
+    markdown = document.text_content
+    if extension == ".html":
+        # Trim only explicit section boundaries in the converted Markdown.
+        if "## Repository navigation" in markdown:
+            _, separator, readme = markdown.partition("\n## Repository files navigation\n")
+            if separator:
+                markdown = readme
+        markdown = re.split(r"(?im)^#{1,6} (?:Comments|Leave a Reply|\d+ thoughts on)\b", markdown, maxsplit=1)[0]
+    text = " ".join(markdown.split())
     if any(
         marker in text.lower()
         for marker in (

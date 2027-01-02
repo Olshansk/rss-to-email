@@ -40,6 +40,19 @@ def article_text(url: str) -> str:
     ).stdout.strip()
 
 
+def supported_reporting_dates(text: str, result: str) -> bool:
+    """Do not turn an event date into the date of a public statement."""
+    date = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.? \d{1,2}\b(?: (?:and|to) \d{1,2}\b)?(?:,? \d{4})?"
+    verb = r"\b(?:reported|announced|disclosed|published)\b"
+    for match in re.finditer(rf"\bon ({date}),? [^.!?;,]{{0,48}}?({verb})|({verb}) on ({date})", result, re.I):
+        day, action = match[1] or match[4], match[2] or match[3]
+        if not re.search(
+            rf"\b{re.escape(day)}\b,? [^.!?;,]{{0,48}}?{action}\b|{action} on {re.escape(day)}\b", text, re.I
+        ):
+            return False
+    return True
+
+
 def preserves_evidence(text: str, result: str) -> bool:
     """Reject obvious unsupported figures and dropped qualifiers on sensitive claims.
 
@@ -50,6 +63,8 @@ def preserves_evidence(text: str, result: str) -> bool:
     def normalize(value: str) -> str:
         return " ".join(re.findall(r"\w+", value.casefold()))
 
+    if not supported_reporting_dates(text, result):
+        return False
     source = normalize(text)
     if any(normalize(quote) not in source for quote in re.findall(r'["“]([^"”]+)["”]', result)):
         return False
@@ -99,7 +114,7 @@ def assess(body: dict, text: str, report: dict) -> str:
         report["outcome"] = "invalid_response"
         return ""
     result = " ".join(content.split())
-    sentences = len(re.split(r"(?<=[.!?])\s+", result)) if result else 0
+    sentences = len(re.split(r"(?<!Bros\.)(?<=[.!?])\s+", result)) if result else 0
     words = len(result.split())
     report.update(
         sentences=sentences,
