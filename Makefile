@@ -50,5 +50,5 @@ preview-usage: ## Render the Resend report with offline sample numbers
 
 FEED ?= hacker-news
 .PHONY: preview-feed
-preview-feed: ## Preview personal feed (FEED=hacker-news, simon, openai, vitalik)
+preview-feed: ## Preview personal feed (FEED=hacker-news, simon, drew, openai, vitalik)
 	uv run python -m rss_to_email.personal --preview "$(FEED)"

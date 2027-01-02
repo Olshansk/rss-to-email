@@ -72,14 +72,16 @@ With one new post, a digest still goes out on schedule. With no new posts, neith
 
 The [personal digest workflow](.github/workflows/personal-digests.yml) runs only in the original repository. A manual run on the default branch sends at most one Hacker News digest of unseen posts using the same state and summary configuration; it never runs the other sources. It skips empty batches and tracks its own history in `state/*-trial.json`. Forks can ignore those files. To follow any of these feeds in your copy, add its URL to `feeds.yaml`.
 
-Run `make preview-feed FEED=hacker-news` (or `simon`, `openai`, `vitalik`) to inspect up to 30 recent items in `preview.html`. This ignores history and date cutoffs without sending or updating state.
+Run `make preview-feed FEED=hacker-news` (or `simon`, `drew`, `openai`, `vitalik`) to inspect up to 30 recent items in `preview.html`. This ignores history and date cutoffs without sending or updating state.
 
 | Pacific time | Digest |
 | --- | --- |
 | 6 AM | [Simon Willison](https://simonwillison.net/atom/everything/) |
+| 6 AM | [Drew Breunig](https://www.dbreunig.com/feed.xml) in a separate email |
 | 4 PM | [OpenAI News and Developer Blog](https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_openai_main.xml) |
 | 4 PM | [Vitalik Buterin](https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_vitalik.xml) in a separate email |
 | 6 PM | Simon Willison |
+| 6 PM | Drew Breunig in a separate email |
 | 6 PM | [Hacker News](https://news.ycombinator.com/rss) in a separate email |
 
 Choose `minimal`, `hackernews`, or `dark` for `digest.template`. Add your own Jinja template to [`templates/`](templates/) and use its filename without `.html`. The default template keeps links, lists, quotes, and code from feed HTML. Use the `feed_summary` filter in custom templates to sanitize feed excerpts.

@@ -30,7 +30,7 @@ jobs:
         digest: >-
           ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["hacker-news"]' ||
           github.event.schedule == '0 16 * * *' && '["openai","vitalik"]' ||
-          github.event.schedule == '0 18 * * *' && '["simon","hacker-news"]' || '["simon"]') }}
+          github.event.schedule == '0 18 * * *' && '["simon","hacker-news","drew"]' || '["simon","drew"]') }}
     env:
       RSS_DIGEST: ${{ matrix.digest }}
       STATE_FILE: state/${{ matrix.digest }}-trial.json
