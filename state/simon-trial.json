@@ -1,5 +1,5 @@
 {
-  "last_updated": "2027-01-01T02:04:09.465760+00:00",
+  "last_updated": "2027-01-02T02:03:42.254945+00:00",
   "seen_ids": [
     "https://simonwillison.net/2026/Dec/1/at-protocol-spaces/",
     "https://simonwillison.net/2026/Dec/1/datasette-2/",
@@ -101,6 +101,7 @@
     "https://simonwillison.net/2026/Nov/29/lennys-podcast/",
     "https://simonwillison.net/2026/Nov/29/sqlite-utils/",
     "https://simonwillison.net/2026/Nov/30/week-progress/",
+    "https://simonwillison.net/2027/Jan/1/2026-in-llms/",
     "https://simonwillison.net/2027/Jan/1/ben-collins/"
   ]
 }
