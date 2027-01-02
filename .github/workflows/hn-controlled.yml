@@ -1,0 +1,54 @@
+name: HN controlled benchmark
+on:
+  push:
+    branches: [feat/hn-summaries]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: github.repository == 'Olshansk/rss-to-email' && github.event.before == 'a2f52229f57260fe53a76c10126abbe05c05e489' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: a2f52229f57260fe53a76c10126abbe05c05e489
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v8.0.0
+        with:
+          enable-cache: false
+      - run: uv sync --locked
+      - name: No-send canary
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          .venv/bin/python - <<'PY'
+          import json, time, subprocess
+          from rss_to_email.feeds.hacker_news import article_text, infer
+          links = ["https://pointlessramblings.com/posts/on-the-end-of-coding-and-the-beginning-of-doing/"]
+          start = time.monotonic()
+          for i, url in enumerate(links, 1):
+              if time.monotonic()-start >= 450:
+                  break
+              row = {"position":i}
+              try:
+                  text = article_text(url)
+              except subprocess.CalledProcessError as exc:
+                  row.update(outcome="source_error", code=exc.returncode)
+              except subprocess.TimeoutExpired:
+                  row.update(outcome="source_timeout")
+              else:
+                  if text:
+                      result = infer(text,row)
+                      if result:
+                          row["summary"] = result
+                  else:
+                      row["outcome"] = "extraction_empty"
+              print("BenchmarkRow",json.dumps(row,ensure_ascii=True),flush=True)
+              if row["outcome"] in ("missing_key","http_error","routing_error","invalid_response","model_mismatch"):
+                  raise SystemExit("Stopped on provider failure")
+          PY
+      - run: test -z "$(git status --porcelain -- state)"
