@@ -56,8 +56,10 @@ def test_extract_only_source():
     html = f"<nav>Menu</nav><main><p>{TEXT * 4}</p><script>ignored</script></main>".encode()
     assert article.extract(html, "text/html") == (TEXT * 4).strip()
 
-    assert not article.extract(html, "video/mp4")
-    assert not article.extract(b"Subscribe to continue " + html, "text/plain")
+    with pytest.raises(article.SourceError, match="27"):
+        article.extract(html, "video/mp4")
+    with pytest.raises(article.SourceError, match="28"):
+        article.extract(b"Subscribe to continue " + html, "text/plain")
     discussion = json.dumps({"type": "story", "text": TEXT * 4, "kids": [123]})
     assert article.extract(discussion.encode(), "text/html", True) == (TEXT * 4).strip()
 
@@ -222,7 +224,8 @@ def test_markitdown_pdf():
 
 def test_noise_and_excerpt_limits():
     for title in ["Navigation Menu", "Comments", "Leave a Reply", "15 thoughts on this post"]:
-        assert not article.extract(f"<h2>{title}</h2><p>{TEXT * 5}</p>".encode(), "text/html")
+        with pytest.raises(article.SourceError):
+            article.extract(f"<h2>{title}</h2><p>{TEXT * 5}</p>".encode(), "text/html")
     assert len(article.extract((TEXT * 100).encode(), "text/plain")) == article.MAX_CHARS
 
 
@@ -327,7 +330,8 @@ def test_keep_article_before_replies(heading):
 
 def test_repository_markdown_boundary():
     menu = "<h2>Navigation Menu</h2><h2>Repository navigation</h2><p>History</p>"
-    assert not article.extract((menu + TEXT * 5).encode(), "text/html")
+    with pytest.raises(article.SourceError, match="29"):
+        article.extract((menu + TEXT * 5).encode(), "text/html")
     page = menu + f"<h2>Repository files navigation</h2><h1>Library</h1><p>{TEXT * 5}</p>"
     excerpt = article.extract(page.encode(), "text/html")
     assert TEXT in excerpt and "History" not in excerpt
@@ -347,3 +351,80 @@ def test_bros_abbreviation_in_title():
     body = {"model": hn.MODEL, "choices": [{"finish_reason": "stop", "message": {"content": text}}]}
     assert hn.assess(body, text, report) == text
     assert report["sentences"] == 2 and report["editorial_candidate"]
+
+
+@pytest.mark.parametrize(("status", "code"), [(401, "DENIED"), (403, "DENIED"), (429, "RATE_LIMITED"), (502, "HTTP")])
+def test_http_source_reason(monkeypatch, status, code):
+    pool = MagicMock()
+    response = pool.return_value.__enter__.return_value.urlopen.return_value
+    response.status = status
+    response.get_redirect_location.return_value = False
+    monkeypatch.setattr(article, "public_pool", pool)
+    with pytest.raises(article.SourceError) as error:
+        article.read_article("https://example.org")
+    assert error.value.args[0].name == code
+    response.read.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("outcome", "extra", "reason"),
+    [
+        ("http_error", {"http_status": 429}, "rate_limited"),
+        ("http_error", {"http_status": 503}, "http_error"),
+        ("finish_rejected", {"finish_reason": "length"}, "truncated"),
+        ("model_mismatch", {}, "model_mismatch"),
+        ("model_timeout", {}, "model_timeout"),
+    ],
+)
+def test_provider_reason(outcome, extra, reason):
+    assert hn.classify({"outcome": outcome, **extra}) == ("provider", reason)
+
+
+@pytest.mark.parametrize(
+    ("claim", "reason"),
+    [
+        ("The team reported on May 12 a service failure.", "reporting_date"),
+        ('The analyst called it "entirely avoidable".', "quotation"),
+        ("The outage lasted 53 hours.", "number"),
+        ("The operator was responsible for the incident.", "uncertainty"),
+    ],
+)
+def test_evidence_reason(claim, reason):
+    source = "On May 12 a service failed. An operator was likely involved."
+    assert hn.evidence_failure(source, claim) == reason
+
+
+def test_safe_totals(monkeypatch, caplog):
+    import subprocess
+
+    monkeypatch.setenv("HN_SUMMARIES", "openrouter")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "secret-value")
+    fetch = MagicMock(side_effect=[subprocess.CalledProcessError(21, "private-url"), TimeoutError(), TEXT, TEXT, TEXT])
+    monkeypatch.setattr(hn, "article_text", fetch)
+    http = MagicMock()
+    monkeypatch.setattr(hn, "HTTPSConnection", http)
+    response = http.return_value.getresponse.return_value
+    response.status = 200
+    response.read.side_effect = [
+        json.dumps({"model": "private/value"}),
+        json.dumps(
+            {
+                "model": hn.MODEL,
+                "choices": [{"finish_reason": "stop", "message": {"content": TEXT + "Only 42 sensors worked."}}],
+            }
+        ),
+        json.dumps({"model": hn.MODEL, "choices": [{"finish_reason": "stop", "message": {"content": TEXT}}]}),
+    ]
+    with caplog.at_level("INFO"):
+        items = hn.enrich([story(i) for i in range(5)])
+    totals = json.loads(caplog.messages[-1].removeprefix("HN totals "))
+    assert totals["stages"] == {"source": 2, "quality": 1, "provider": 1, "success": 1}
+    assert totals["reasons"] == {
+        "source.oversized": 1,
+        "source.timeout": 1,
+        "provider.model_mismatch": 1,
+        "quality.number": 1,
+        "success.accepted": 1,
+    }
+    assert [x.article_summary for x in items] == ["", "", "", "", TEXT.strip()]
+    assert not any(secret in caplog.text for secret in ("private", "secret-value", TEXT, "Only 42 sensors"))

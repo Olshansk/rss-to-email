@@ -26,7 +26,7 @@ jobs:
       github.event_name == 'pull_request' &&
       github.repository == 'Olshansk/rss-to-email' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.head_ref == 'feat/hn-summaries'
+      (github.head_ref == 'feat/hn-summaries' || github.head_ref == 'feat/hn-diagnostics')
     runs-on: ubuntu-latest
     permissions:
       contents: read

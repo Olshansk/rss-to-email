@@ -15,6 +15,7 @@ from rss_to_email.config import FeedConfig
 from rss_to_email.models import FeedItem
 
 from .base import Source
+from .diagnostics import Evidence, SourceCode, classify
 
 HACKER_NEWS_FEED = "https://news.ycombinator.com/rss"
 MODEL = "deepseek/deepseek-v4.1-flash-1214"
@@ -54,6 +55,10 @@ def supported_reporting_dates(text: str, result: str) -> bool:
 
 
 def preserves_evidence(text: str, result: str) -> bool:
+    return evidence_failure(text, result) is None
+
+
+def evidence_failure(text: str, result: str) -> Evidence | None:
     """Reject obvious unsupported figures and dropped qualifiers on sensitive claims.
 
     This is a narrow guard, not a factual correctness test.
@@ -64,13 +69,13 @@ def preserves_evidence(text: str, result: str) -> bool:
         return " ".join(re.findall(r"\w+", value.casefold()))
 
     if not supported_reporting_dates(text, result):
-        return False
+        return Evidence.DATE
     source = normalize(text)
     if any(normalize(quote) not in source for quote in re.findall(r'["“]([^"”]+)["”]', result)):
-        return False
+        return Evidence.QUOTE
     numbers = r"\d+(?:[.,]\d+)*%?"
     if set(re.findall(numbers, result)) - set(re.findall(numbers, text)):
-        return False
+        return Evidence.NUMBER
     uncertain = r"\b(?:likely|possibly|suspect(?:ed)?|alleg(?:ed|edly|ation)|may have|might have)\b"
     sensitive = r"\b(?:arrest(?:ed)?|charg(?:ed|es)|responsible|accused|guilty|convicted|culprit)\b"
     for sentence in re.split(r"(?<=[.!?])\s+", result):
@@ -79,8 +84,8 @@ def preserves_evidence(text: str, result: str) -> bool:
             and re.search(uncertain, text, re.I)
             and not re.search(uncertain, sentence, re.I)
         ):
-            return False
-    return True
+            return Evidence.QUALIFIER
+    return None
 
 
 def assess(body: dict, text: str, report: dict) -> str:
@@ -130,7 +135,8 @@ def assess(body: dict, text: str, report: dict) -> str:
         or re.search(r"[<>@]|https?:|www\.|UNAVAILABLE", result, re.I)
     ):
         report["outcome"] = "format_rejected"
-    elif not preserves_evidence(text, result):
+    elif failure := evidence_failure(text, result):
+        report["evidence"] = failure
         report["outcome"] = "evidence_rejected"
     else:
         report.update(outcome="accepted", editorial_candidate=report["prompt_target"])
@@ -187,6 +193,8 @@ def enrich(items: list[FeedItem]) -> list[FeedItem]:
     started = time.monotonic()
     deadline = started + 450
     stats = Counter()
+    stages = Counter()
+    reasons = Counter()
     cache: dict[str, str] = {}
     enriched = []
     for position, item in enumerate(items, 1):
@@ -212,23 +220,34 @@ def enrich(items: list[FeedItem]) -> list[FeedItem]:
                         stage = "model"
                         cache[url] = infer(text, report)
             except subprocess.CalledProcessError as error:
-                report["outcome"] = {
-                    20: "source_http",
-                    21: "source_size",
-                    22: "source_encoding",
-                    23: "extraction_error",
-                    24: "source_redirect",
-                }.get(error.returncode, "source_error")
+                try:
+                    code = SourceCode(error.returncode)
+                except ValueError:
+                    code = SourceCode.WORKER
+                report["outcome"] = "source_" + code.name.lower()
             except (TimeoutError, subprocess.TimeoutExpired):
                 report["outcome"] = f"{stage}_timeout"
             except Exception:
                 report["outcome"] = f"{stage}_error"
-        stats[report["outcome"]] += 1
+        category, reason = classify(report)
+        report.update(stage=category, reason=reason)
+        stages[category] += 1
+        reasons[f"{category}.{reason}"] += 1
         if report.get("editorial_candidate"):
             stats["editorial_candidates"] += 1
+        # A provider can return arbitrary metadata. Only emit the pinned model identifier.
+        if "model" in report and report["model"] != MODEL:
+            report["model"] = "unexpected"
         logging.getLogger(__name__).info("HN diagnostic %s", json.dumps(report, sort_keys=True))
         enriched.append(item.model_copy(update={"article_summary": cache.get(url, "")}))
-    logging.getLogger(__name__).info("HN enrichment %.1fs %s", time.monotonic() - started, dict(stats))
+    totals = {
+        "elapsed_seconds": round(time.monotonic() - started, 1),
+        "stories": len(items),
+        "stages": stages,
+        "reasons": reasons,
+        **stats,
+    }
+    logging.getLogger(__name__).info("HN totals %s", json.dumps(totals, sort_keys=True))
     return enriched
 
 
